@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { ArrowLeft, Settings2, Mic, Database as DatabaseIcon, SparkleIcon, FlaskConical, FolderOutput, Radio, CalendarDays } from 'lucide-react';
+import { ArrowLeft, Settings2, Mic, Database as DatabaseIcon, SparkleIcon, FlaskConical, FolderOutput, Radio, CalendarDays, LayoutTemplate } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { invoke } from '@tauri-apps/api/core';
 import { motion } from 'framer-motion';
@@ -13,6 +13,7 @@ import { BetaSettings } from '@/components/BetaSettings';
 import { ForkExportSettings } from '@/components/ForkExportSettings'; // FORK
 import { ForkAutoRecordSettings } from '@/components/ForkAutoRecordSettings'; // FORK
 import { ForkCalendarSettings } from '@/components/ForkCalendarSettings'; // FORK
+import { ForkTemplateSettings } from '@/components/ForkTemplateSettings'; // FORK
 import { useConfig } from '@/contexts/ConfigContext';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 
@@ -25,6 +26,7 @@ const TABS = [
   { value: 'export', label: 'Storage & Export', icon: FolderOutput }, // FORK
   { value: 'Transcriptionmodels', label: 'Transcription', icon: DatabaseIcon },
   { value: 'summaryModels', label: 'Summary', icon: SparkleIcon },
+  { value: 'templates', label: 'Templates', icon: LayoutTemplate }, // FORK
   { value: 'beta', label: 'Beta', icon: FlaskConical }
 ] as const;
 
@@ -91,7 +93,7 @@ export default function SettingsPage() {
         <div className="max-w-6xl mx-auto p-8 pt-6">
           {/* Tabs */}
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="bg-transparent relative rounded-none border-b border-gray-200 p-0 h-auto">
+            <TabsList className="bg-transparent relative rounded-none border-b border-gray-200 p-0 h-auto max-w-full overflow-x-auto overflow-y-hidden justify-start">{/* FORK: scrolls when the tabs do not fit */}
               {TABS.map((tab, index) => {
                 const Icon = tab.icon;
                 return (
@@ -99,7 +101,7 @@ export default function SettingsPage() {
                     key={tab.value}
                     value={tab.value}
                     ref={el => { tabRefs.current[index] = el }}
-                    className="flex items-center gap-2 px-6 py-4 bg-transparent rounded-none border-0 data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:shadow-none text-gray-600 hover:text-gray-900 relative z-10"
+                    className="flex items-center gap-2 px-3 py-4 bg-transparent rounded-none border-0 data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:shadow-none text-gray-600 hover:text-gray-900 relative z-10"
                   >
                     <Icon className="w-4 h-4" />
                     {tab.label}
@@ -128,6 +130,10 @@ export default function SettingsPage() {
             {/* FORK: F3 calendar settings */}
             <TabsContent value="calendar">
               <ForkCalendarSettings />
+            </TabsContent>
+            {/* FORK: F4 templates */}
+            <TabsContent value="templates">
+              <ForkTemplateSettings />
             </TabsContent>
             {/* FORK: F1 export settings */}
             <TabsContent value="export">

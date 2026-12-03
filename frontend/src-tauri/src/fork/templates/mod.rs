@@ -2,4 +2,6 @@
 //! with, and the user's own templates.
 
 pub mod commands;
+pub mod library;
+pub mod preview;
 pub mod settings;

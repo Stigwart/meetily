@@ -375,6 +375,8 @@ pub async fn api_get_meetings<R: Runtime>(
 
             let result: Vec<Meeting> = meeting_models
                 .into_iter()
+                // FORK: hide the temporary meeting a template preview runs on.
+                .filter(|m| !crate::fork::templates::preview::is_preview(&m.id))
                 .map(|m| Meeting {
                     id: m.id,
                     title: m.title,

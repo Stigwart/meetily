@@ -719,6 +719,7 @@ pub fn run() {
             // FORK: make the chosen recordings folder take effect, and start the
             // export queue (F1). Neither can fail startup.
             fork::recordings::init(_app.handle());
+            fork::templates::library::init(_app.handle()); // FORK: F4
             fork::export::service::start(&_app.handle());
             fork::autorecord::service::start(&_app.handle()); // FORK: F2
             fork::calendar::service::start(&_app.handle()); // FORK: F3
@@ -783,6 +784,16 @@ pub fn run() {
             fork::calendar::commands::fork_calendar_rematch, // FORK
             fork::templates::commands::fork_templates_get_settings, // FORK: F4
             fork::templates::commands::fork_templates_set_settings,
+            fork::templates::commands::fork_templates_list,
+            fork::templates::commands::fork_templates_get,
+            fork::templates::commands::fork_templates_save,
+            fork::templates::commands::fork_templates_duplicate,
+            fork::templates::commands::fork_templates_delete,
+            fork::templates::commands::fork_templates_import,
+            fork::templates::commands::fork_templates_export,
+            fork::templates::commands::fork_templates_for_meeting,
+            fork::templates::commands::fork_templates_preview_start,
+            fork::templates::commands::fork_templates_preview_finish,
             fork::autorecord::commands::fork_autorecord_open_permission, // FORK
             analytics::commands::init_analytics,
             analytics::commands::disable_analytics,

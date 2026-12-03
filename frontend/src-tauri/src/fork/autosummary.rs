@@ -24,7 +24,7 @@ enum Decision {
 }
 
 /// The transcript as the summariser expects it: `[mm:ss] text` per line.
-fn transcript_text(doc: &MeetingDoc) -> String {
+pub fn transcript_text(doc: &MeetingDoc) -> String {
     doc.segments
         .iter()
         .filter(|s| !s.text.trim().is_empty())
@@ -92,9 +92,7 @@ pub async fn meeting_saved<R: Runtime>(app: &AppHandle<R>, meeting_id: &str) {
     };
     let settings = settings::load(app);
     let exists = summary_exists(&pool, meeting_id).await;
-    let template = match decide(&settings, &doc, exists, |id| {
-        crate::summary::templates::get_template(id).is_ok()
-    }) {
+    let template = match decide(&settings, &doc, exists, super::templates::library::exists) {
         Decision::Start { template } => template,
         Decision::Skip(reason) => {
             log::info!(

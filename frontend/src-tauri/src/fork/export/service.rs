@@ -79,6 +79,9 @@ pub async fn export_core(
     working_dir: Option<&Path>,
     meeting_id: &str,
 ) -> Outcome {
+    if crate::fork::templates::preview::is_preview(meeting_id) {
+        return Outcome::Skipped("it is a template preview".to_string());
+    }
     let _guard = EXPORT_LOCK.lock().await;
 
     let (doc, meta) = match gather::load(pool, meeting_id).await {
@@ -569,6 +572,7 @@ pub fn start<R: Runtime>(app: &AppHandle<R>) {
                 let settings = settings::load(&app);
                 if !startup_done {
                     startup_done = true;
+                    crate::fork::templates::preview::clear(&pool).await;
                     let n = flush(
                         &app,
                         &[STATUS_SCHEDULED, STATUS_QUEUED, STATUS_FAILED],

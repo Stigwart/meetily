@@ -23,6 +23,10 @@ pub fn set_bundled_templates_dir(path: PathBuf) {
 /// - Windows: %APPDATA%\Meetnote\templates\
 /// - Linux: ~/.config/Meetnote/templates/
 fn get_custom_templates_dir() -> Option<PathBuf> {
+    // FORK: custom templates live in Meetnote's own data folder (F4).
+    if let Some(dir) = crate::fork::templates::library::custom_dir() {
+        return Some(dir);
+    }
     let mut path = dirs::data_dir()?;
     path.push("Meetnote"); // FORK: rename
     path.push("templates");

@@ -3,7 +3,7 @@ import { invoke as invokeTauri } from '@tauri-apps/api/core';
 import { toast } from 'sonner';
 import Analytics from '@/lib/analytics';
 
-export function useTemplates() {
+export function useTemplates(meetingId?: string) { // FORK: meetingId
   const [availableTemplates, setAvailableTemplates] = useState<Array<{
     id: string;
     name: string;
@@ -28,6 +28,21 @@ export function useTemplates() {
     };
     fetchTemplates();
   }, []);
+
+  // FORK: start on the template this meeting was last summarised with, or
+  // the default for its kind of meeting (Settings -> Templates).
+  useEffect(() => {
+    if (!meetingId) return;
+    let cancelled = false;
+    invokeTauri<string>('fork_templates_for_meeting', { meetingId })
+      .then(id => {
+        if (!cancelled && id) setSelectedTemplate(id);
+      })
+      .catch(error => console.error('Could not load the meeting template:', error));
+    return () => {
+      cancelled = true;
+    };
+  }, [meetingId]);
 
   // Handle template selection
   const handleTemplateSelection = useCallback((templateId: string, templateName: string) => {

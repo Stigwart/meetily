@@ -1,0 +1,42 @@
+{
+  "name": "Client discovery call",
+  "description": "First or early call with a prospective client: their situation, needs, budget, decision process and next steps.",
+  "sections": [
+    {
+      "title": "Summary",
+      "instruction": "Summarise the call in one short paragraph: who the client is, why they are talking to us, and how the call ended.",
+      "format": "paragraph"
+    },
+    {
+      "title": "Client background",
+      "instruction": "Describe the client's organisation, the role of each person on the call, and their current situation. Only include what was said.",
+      "format": "paragraph"
+    },
+    {
+      "title": "Problems and goals",
+      "instruction": "List the problems the client wants solved and the outcomes they want, in their own words where possible.",
+      "format": "list"
+    },
+    {
+      "title": "Requirements and constraints",
+      "instruction": "List stated requirements, constraints, existing tools and anything they ruled out.",
+      "format": "list"
+    },
+    {
+      "title": "Budget, timeline and decision process",
+      "instruction": "State what was said about budget, timing, who decides and how the decision will be made. Write 'Not discussed' for anything that did not come up.",
+      "format": "list"
+    },
+    {
+      "title": "Objections and risks",
+      "instruction": "List concerns, objections or risks the client raised, and any alternatives or competitors they mentioned.",
+      "format": "list"
+    },
+    {
+      "title": "Next steps",
+      "instruction": "List every agreed follow-up with its owner and due date. Add the transcript timestamp for each.",
+      "format": "list",
+      "item_format": "| **Owner** | Action | Due | Timestamp |\n| --- | --- | --- | --- |"
+    }
+  ]
+}
