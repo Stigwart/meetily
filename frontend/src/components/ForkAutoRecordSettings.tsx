@@ -15,6 +15,7 @@ interface AutoRecordSettings {
   stop_grace_secs: number;
   show_window_on_start: boolean;
   compliance_reminder: boolean;
+  stop_manual_after_call: boolean;
 }
 
 type Status =
@@ -192,7 +193,7 @@ export function ForkAutoRecordSettings() {
   );
 
   const toggle = (
-    key: 'show_window_on_start' | 'compliance_reminder',
+    key: 'show_window_on_start' | 'compliance_reminder' | 'stop_manual_after_call',
     label: string,
     hint: string,
   ) => (
@@ -320,6 +321,11 @@ export function ForkAutoRecordSettings() {
         </div>
       </div>
 
+      {toggle(
+        'stop_manual_after_call',
+        'Also stop recordings I started myself when the call ends',
+        'Off: a recording you start by hand runs until you stop it. On: if you join a call while it is running, it stops when that call ends, after the usual countdown.',
+      )}
       {toggle(
         'show_window_on_start',
         'Show Meetnote when a recording starts',

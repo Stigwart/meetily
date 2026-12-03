@@ -20,6 +20,9 @@ pub struct Config {
     /// Give up if the recording has not started after this long.
     pub start_timeout: Duration,
     pub stop_timeout: Duration,
+    /// Also stop a recording the user started by hand once a call that
+    /// happened during it has ended. Off by default.
+    pub stop_manual_after_call: bool,
 }
 
 impl Config {
@@ -30,6 +33,7 @@ impl Config {
             stop_countdown: Duration::from_secs(10),
             start_timeout: Duration::from_secs(45),
             stop_timeout: Duration::from_secs(180),
+            stop_manual_after_call: false,
         }
     }
 }
@@ -127,6 +131,9 @@ pub struct Machine {
     /// The call behind the current/most recent auto-recording, until the
     /// saved meeting has been labelled with it.
     recorded_call: Option<Call>,
+    /// The recording being watched was started by hand and only taken over
+    /// for stopping; it is not labelled as auto-recorded.
+    adopted_manual: bool,
 }
 
 impl Default for Machine {
@@ -145,6 +152,7 @@ impl Machine {
         Self {
             state: State::Watching,
             recorded_call: None,
+            adopted_manual: false,
         }
     }
 
@@ -219,6 +227,7 @@ impl Machine {
             State::Starting { call, since } => {
                 if tick.recording {
                     self.recorded_call = Some(call.clone());
+                    self.adopted_manual = false;
                     State::Recording {
                         call,
                         quiet_since: None,
@@ -241,7 +250,9 @@ impl Machine {
                     // Adopt a better label once it is known (for example when
                     // Chrome's tabs become readable after the call started).
                     let call = Self::better(call, seen);
-                    self.recorded_call = Some(call.clone());
+                    if !self.adopted_manual {
+                        self.recorded_call = Some(call.clone());
+                    }
                     State::Recording {
                         call,
                         quiet_since: None,
@@ -303,10 +314,17 @@ impl Machine {
                 }
             }
             State::Manual => {
-                if tick.recording {
-                    State::Manual
-                } else {
+                if !tick.recording {
                     Self::after_recording(tick)
+                } else if let (true, Some(call)) = (config.stop_manual_after_call, &tick.call) {
+                    // A call during a manual recording: stop when it ends.
+                    self.adopted_manual = true;
+                    State::Recording {
+                        call: call.clone(),
+                        quiet_since: None,
+                    }
+                } else {
+                    State::Manual
                 }
             }
             State::Skipping {
@@ -380,6 +398,7 @@ impl Machine {
     pub fn reset(&mut self) {
         self.state = State::Watching;
         self.recorded_call = None;
+        self.adopted_manual = false;
     }
 
     pub fn status(&self, now: Duration) -> Status {
@@ -651,6 +670,40 @@ mod tests {
         sim.run(30, None);
         sim.run(10, Some(zoom()));
         assert_eq!(sim.starts.len(), 1);
+    }
+
+    #[test]
+    fn with_the_switch_on_a_manual_recording_stops_when_its_call_ends() {
+        let mut sim = Sim::new();
+        sim.config.stop_manual_after_call = true;
+        sim.recording = true; // started by hand
+        sim.run(300, None);
+        assert_eq!(sim.stops, 0, "no call yet: never stopped");
+        assert_eq!(sim.status(), Status::RecordingManual);
+        sim.run(120, Some(zoom())); // join a call
+        assert!(sim.starts.is_empty(), "no second recording");
+        sim.run(40, None); // leave it: grace, then the stop countdown
+        assert_eq!(sim.stops, 1);
+        assert!(!sim.recording);
+        assert_eq!(
+            sim.machine.take_recorded_call(),
+            None,
+            "a recording started by hand is not labelled as auto-recorded"
+        );
+    }
+
+    #[test]
+    fn with_the_switch_on_keep_recording_still_works_for_a_manual_recording() {
+        let mut sim = Sim::new();
+        sim.config.stop_manual_after_call = true;
+        sim.recording = true;
+        sim.run(30, Some(zoom()));
+        sim.run(25, None); // into the stop countdown
+        assert!(matches!(sim.status(), Status::StoppingIn { .. }));
+        assert!(sim.machine.keep_recording());
+        sim.run(120, None);
+        assert_eq!(sim.stops, 0);
+        assert!(sim.recording);
     }
 
     #[test]

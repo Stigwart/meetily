@@ -27,6 +27,8 @@ pub struct AutoRecordSettings {
     pub show_window_on_start: bool,
     /// Remind me to tell participants when an auto-recording starts.
     pub compliance_reminder: bool,
+    /// Also stop recordings started by hand when a call during them ends.
+    pub stop_manual_after_call: bool,
 }
 
 impl Default for AutoRecordSettings {
@@ -38,6 +40,7 @@ impl Default for AutoRecordSettings {
             stop_grace_secs: 20,
             show_window_on_start: false,
             compliance_reminder: false,
+            stop_manual_after_call: false,
         }
     }
 }

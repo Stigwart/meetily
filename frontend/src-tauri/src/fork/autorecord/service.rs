@@ -362,7 +362,8 @@ async fn tick<R: Runtime>(app: &AppHandle<R>) {
             running_apps: rules::connected_apps(&snapshot.connected, &settings.ignored_apps),
             recording,
         };
-        let config = Config::new(settings.start_countdown_secs, settings.stop_grace_secs);
+        let mut config = Config::new(settings.start_countdown_secs, settings.stop_grace_secs);
+        config.stop_manual_after_call = settings.stop_manual_after_call;
         let actions = shared.machine.tick(&tick, &config);
         let report = Report {
             enabled: true,
