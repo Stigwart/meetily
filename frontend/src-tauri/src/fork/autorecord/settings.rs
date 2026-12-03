@@ -7,9 +7,9 @@ use tauri_plugin_store::StoreExt;
 const STORE_FILE: &str = "autorecord_settings.json";
 const STORE_KEY: &str = "settings";
 
-pub const MAX_START_COUNTDOWN: u32 = 10;
-pub const MIN_STOP_GRACE: u32 = 10;
-pub const MAX_STOP_GRACE: u32 = 120;
+pub const MAX_START_COUNTDOWN: u32 = 20;
+pub const MIN_STOP_GRACE: u32 = 0;
+pub const MAX_STOP_GRACE: u32 = 20;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -19,10 +19,10 @@ pub struct AutoRecordSettings {
     /// Bundle IDs of apps whose microphone use is not a call (dictation
     /// tools...). An entry also covers the app's helper processes.
     pub ignored_apps: Vec<String>,
-    /// Seconds between detecting a call and starting to record (0-10).
+    /// Seconds between detecting a call and starting to record (0-20).
     pub start_countdown_secs: u32,
     /// Seconds the call app must have stopped using the microphone before
-    /// the recording is stopped (10-120).
+    /// the recording is stopped (0-20).
     pub stop_grace_secs: u32,
     pub show_window_on_start: bool,
     /// Remind me to tell participants when an auto-recording starts.
@@ -102,7 +102,7 @@ mod tests {
         .unwrap();
         let s = s.clamped();
         assert!(s.enabled);
-        assert_eq!((s.start_countdown_secs, s.stop_grace_secs), (10, 10));
+        assert_eq!((s.start_countdown_secs, s.stop_grace_secs), (20, 1));
         assert!(
             !s.ignored_apps.is_empty(),
             "a missing ignore list falls back to the defaults"
@@ -120,7 +120,7 @@ mod tests {
             }
             .clamped()
             .stop_grace_secs,
-            120
+            20
         );
     }
 }

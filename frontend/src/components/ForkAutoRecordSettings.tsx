@@ -179,7 +179,7 @@ export function ForkAutoRecordSettings() {
         className="w-full"
         min={min}
         max={max}
-        step={key === 'stop_grace_secs' ? 5 : 1}
+        step={1}
         value={settings[key]}
         disabled={saving}
         onChange={event => setSettings({ ...settings, [key]: Number(event.target.value) })}
@@ -238,14 +238,14 @@ export function ForkAutoRecordSettings() {
           'Countdown before recording starts',
           'Time to cancel from the menu bar. 0 starts straight away.',
           0,
-          10,
+          20,
         )}
         {slider(
           'stop_grace_secs',
           'Wait after the call ends',
           'How long the microphone must be free before the stop countdown begins. A further 10-second countdown lets you keep recording.',
-          10,
-          120,
+          0,
+          20,
         )}
       </div>
 
