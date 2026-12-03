@@ -1,6 +1,7 @@
 //! FORK: code that exists only in the Meetnote fork lives under this module so
 //! that merges from upstream Meetily stay small. See `docs/fork/`.
 
+pub mod autorecord;
 pub mod commands;
 pub mod db_backup;
 pub mod export;
