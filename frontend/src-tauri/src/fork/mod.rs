@@ -4,6 +4,7 @@
 pub mod commands;
 pub mod db_backup;
 pub mod export;
+pub mod ffmpeg_repair;
 pub mod legacy_import;
 pub mod notices;
 pub mod recordings;

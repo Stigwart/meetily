@@ -349,3 +349,25 @@ fn verify_ffmpeg_binary(path: &std::path::PathBuf) -> bool {
         Err(_) => false,
     }
 }
+
+// FORK: record exactly which FFmpeg this build bundles (download address and
+// SHA-256), so the app's "Download again" repair can verify what it fetches.
+pub fn fork_embed_ffmpeg_identity() {
+    use sha2::{Digest, Sha256};
+
+    let target = std::env::var("TARGET")
+        .or_else(|_| std::env::var("HOST"))
+        .expect("Neither TARGET nor HOST environment variable set");
+    let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR not set");
+    let binary_name = if target.contains("windows") {
+        format!("ffmpeg-{}.exe", target)
+    } else {
+        format!("ffmpeg-{}", target)
+    };
+    let binary_path = std::path::PathBuf::from(manifest_dir).join("binaries").join(binary_name);
+    let bytes = std::fs::read(&binary_path).expect("bundled FFmpeg binary is missing");
+    let url = get_ffmpeg_url_for_target(&target).expect("no FFmpeg download address for this target");
+    println!("cargo:rustc-env=FORK_FFMPEG_SHA256={:x}", Sha256::digest(&bytes));
+    println!("cargo:rustc-env=FORK_FFMPEG_URL={}", url);
+    println!("cargo:rerun-if-changed={}", binary_path.display());
+}

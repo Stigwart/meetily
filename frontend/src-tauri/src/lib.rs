@@ -600,7 +600,10 @@ pub fn run() {
             // FORK: one-time import from the official app and pre-migration backup.
             // Must run before anything reads the data folder or opens the database.
             match _app.path().app_data_dir() {
-                Ok(dir) => tauri::async_runtime::block_on(fork::prepare_data_dir(&dir)),
+                Ok(dir) => {
+                    fork::ffmpeg_repair::init(&dir);
+                    tauri::async_runtime::block_on(fork::prepare_data_dir(&dir))
+                }
                 Err(e) => log::error!("Could not resolve the app data folder: {}", e),
             }
 
@@ -751,6 +754,8 @@ pub fn run() {
             save_transcript,
             doodle::doodle_sync,
             fork::commands::fork_import_outcome, // FORK
+            fork::commands::fork_ffmpeg_available, // FORK
+            fork::commands::fork_ffmpeg_redownload, // FORK
             fork::export::commands::fork_export_get_settings, // FORK
             fork::export::commands::fork_export_set_settings, // FORK
             fork::export::commands::fork_export_pick_folder, // FORK

@@ -12,7 +12,11 @@ const EXECUTABLE_NAME: &str = "ffmpeg.exe";
 static FFMPEG_PATH: Lazy<Option<PathBuf>> = Lazy::new(find_ffmpeg_path_internal);
 
 pub fn find_ffmpeg_path() -> Option<PathBuf> {
-    FFMPEG_PATH.as_ref().map(|p| p.clone())
+    // FORK: also accept the copy restored by the user-started repair download.
+    FFMPEG_PATH
+        .as_ref()
+        .cloned()
+        .or_else(crate::fork::ffmpeg_repair::installed_path)
 }
 
 fn find_ffmpeg_path_internal() -> Option<PathBuf> {
@@ -110,6 +114,6 @@ fn find_ffmpeg_path_internal() -> Option<PathBuf> {
     // FORK (decision N5): upstream downloaded FFmpeg from a third-party site
     // here, ran it, and edited shell profiles to add it to PATH. Removed: the
     // app only ever runs the FFmpeg it was built with (or one already on PATH).
-    error!("FFmpeg not found. It is bundled with the app; reinstall Meetnote to restore it.");
+    error!("FFmpeg not found. The user can restore it from the in-app notice (fork::ffmpeg_repair).");
     None
 }

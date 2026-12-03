@@ -41,10 +41,45 @@ export default function ForkStartupNotices() {
     };
   }, []);
 
-  // FORK: problems upstream only wrote to the log (e.g. audio not saved).
+  // FORK (N5): the audio converter is missing -> say so and offer to download it again.
   useEffect(() => {
-    const unlisten = listen<{ title: string; message: string }>('fork-notice', event => {
-      toast.error(event.payload.title, { description: event.payload.message, duration: 30000 });
+    const offerFfmpegDownload = (title: string, message: string) => {
+      toast.error(title, {
+        id: 'fork-ffmpeg-missing',
+        description: message,
+        duration: Infinity,
+        action: {
+          label: 'Download again',
+          onClick: () => {
+            toast.promise(invoke('fork_ffmpeg_redownload'), {
+              loading: 'Downloading the audio converter…',
+              success: 'Audio converter restored. New recordings will include audio.',
+              error: error => `Could not restore the audio converter. ${error}`,
+            });
+          },
+        },
+      });
+    };
+
+    invoke<boolean>('fork_ffmpeg_available')
+      .then(available => {
+        if (!available) {
+          offerFfmpegDownload(
+            'Audio converter missing',
+            'The audio converter (FFmpeg) that ships with Meetnote is missing. Until it is restored, recordings are saved without audio (transcripts still work).',
+          );
+        }
+      })
+      .catch(error => console.error('Failed to check FFmpeg:', error));
+
+    // Problems upstream only wrote to the log (e.g. audio not saved).
+    const unlisten = listen<{ title: string; message: string; action: string | null }>('fork-notice', event => {
+      const { title, message, action } = event.payload;
+      if (action === 'redownload_ffmpeg') {
+        offerFfmpegDownload(title, message);
+      } else {
+        toast.error(title, { description: message, duration: 30000 });
+      }
     });
     return () => {
       unlisten.then(fn => fn());
