@@ -588,6 +588,12 @@ pub fn start<R: Runtime>(app: &AppHandle<R>) {
                     if moved > 0 {
                         log::info!("Moved {} meeting(s) into the one-folder layout", moved);
                     }
+                    // F6: index anything the search does not know about yet.
+                    match crate::fork::search::index::sync(&pool).await {
+                        Ok(0) => {}
+                        Ok(n) => log::info!("Search: indexed {} meeting(s)", n),
+                        Err(e) => log::error!("Search: startup indexing failed: {}", e),
+                    }
                 } else if settings.enabled {
                     let queued = store::ids_with_status(&pool, &[STATUS_QUEUED])
                         .await

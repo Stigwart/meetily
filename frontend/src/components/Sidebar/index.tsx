@@ -697,23 +697,16 @@ const Sidebar: React.FC = () => {
                 <Logo isCollapsed={isCollapsed} />
 
                 <div className="relative mb-1">
-                  <InputGroup >
-                    <InputGroupInput placeholder='Search meeting content...' value={searchQuery}
-                      onChange={(e) => handleSearchChange(e.target.value)}
-                    />
-                    <InputGroupAddon>
-                      <SearchIcon />
-                    </InputGroupAddon>
-                    {searchQuery &&
-                      <InputGroupAddon align={'inline-end'}>
-                        <InputGroupButton
-                          onClick={() => handleSearchChange('')}
-                        >
-                          <X />
-                        </InputGroupButton>
-                      </InputGroupAddon>
-                    }
-                  </InputGroup>
+                  {/* FORK: F6 - the search box opens the search panel (Cmd+K). */}
+                  <button
+                    type="button"
+                    onClick={() => window.dispatchEvent(new Event('fork-open-search'))}
+                    className="flex h-9 w-full items-center gap-2 rounded-md border border-gray-200 bg-white px-3 text-sm text-gray-500 shadow-sm hover:bg-gray-50"
+                  >
+                    <SearchIcon className="h-4 w-4" />
+                    <span className="flex-1 text-left">Search meetings…</span>
+                    <kbd className="rounded border border-gray-200 bg-gray-50 px-1.5 text-xs text-gray-500">⌘K</kbd>
+                  </button>
                 </div>
               </div>
             )}

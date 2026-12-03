@@ -798,6 +798,7 @@ pub fn run() {
             fork::vocabulary::commands::fork_vocabulary_get, // FORK: F5
             fork::vocabulary::commands::fork_vocabulary_set,
             fork::vocabulary::commands::fork_vocabulary_apply_to_past,
+            fork::search::commands::fork_search, // FORK: F6
             fork::autorecord::commands::fork_autorecord_open_permission, // FORK
             analytics::commands::init_analytics,
             analytics::commands::disable_analytics,

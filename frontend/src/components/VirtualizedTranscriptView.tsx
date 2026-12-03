@@ -9,6 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { RecordingStatusBar } from "./RecordingStatusBar";
 import { motion, AnimatePresence } from "framer-motion";
 import { TranscriptSegmentData } from "@/types";
+import { useForkFocusLine } from "@/hooks/useForkFocusLine"; // FORK: F6
 
 export interface VirtualizedTranscriptViewProps {
     /** Transcript segments to display */
@@ -222,6 +223,19 @@ export const VirtualizedTranscriptView: React.FC<VirtualizedTranscriptViewProps>
 
     // Use simple rendering for small lists, virtualization for large lists
     const useVirtualization = segments.length >= VIRTUALIZATION_THRESHOLD;
+
+    // FORK: F6 - open at the line a search result points to.
+    const forkScrollToIndex = useCallback(
+        (index: number) => virtualizer.scrollToIndex(index, { align: "center" }),
+        [virtualizer]
+    );
+    useForkFocusLine({
+        segments,
+        scrollToIndex: useVirtualization ? forkScrollToIndex : null,
+        hasMore,
+        isLoadingMore,
+        onLoadMore,
+    });
 
     return (
         <div ref={scrollRef} className="flex flex-col h-full overflow-y-auto px-4 py-2">
