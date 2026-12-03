@@ -15,7 +15,7 @@ use crate::state::AppState;
 /// Frontend event `{ meeting_id, process_id }`: a background summary started.
 pub const EVENT_STARTED: &str = "fork-summary-started";
 /// Recordings shorter than this are not summarised automatically.
-pub const MIN_SECONDS: f64 = 60.0;
+pub const MIN_SECONDS: f64 = 20.0;
 
 #[derive(Debug, PartialEq)]
 enum Decision {
@@ -76,7 +76,7 @@ fn decide(
         return Decision::Skip("it already has a summary or one is running");
     }
     if doc.duration_seconds.unwrap_or(0.0) < MIN_SECONDS {
-        return Decision::Skip("it is shorter than one minute");
+        return Decision::Skip("it is shorter than 20 seconds");
     }
     if transcript_text(doc).is_empty() {
         return Decision::Skip("it has no transcript");
@@ -221,10 +221,15 @@ mod tests {
             decide(&settings, &doc, true, |_| true),
             Decision::Skip(_)
         ));
-        doc.duration_seconds = Some(59.0);
+        doc.duration_seconds = Some(19.0);
         assert!(matches!(
             decide(&settings, &doc, false, |_| true),
             Decision::Skip(_)
+        ));
+        doc.duration_seconds = Some(21.0);
+        assert!(matches!(
+            decide(&settings, &doc, false, |_| true),
+            Decision::Start { .. }
         ));
         doc.duration_seconds = Some(1800.0);
         doc.segments.clear();

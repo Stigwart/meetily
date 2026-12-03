@@ -103,7 +103,7 @@ Stuart: after every meeting the transcript and the right summary are created in 
 | S3 | When the title changes | **(a) The folder is renamed** | Links held by other tools break on rename; `meetings.jsonl` always has the current path. Replaces Phase 1's "folder name never changes". |
 | S4 | Deleting a meeting in the app | **(a) Its folder goes to the Trash** | Replaces Phase 1 default P4. |
 | S5 | Existing meetings and the Movies folders | **(a) Move into the new layout** | Stuart sees the result before anything in `~/Movies` is removed. |
-| S6 | Auto-summary for very short recordings | **(a) Skip under 1 minute** | |
+| S6 | Auto-summary for very short recordings | **Skip under 20 seconds** | Originally 1 minute; lowered by Stuart on 3 Dec 2026 during Phase 6 testing. |
 | - | Consequences | | The "separate folders per file type" and "export audio" options and the recordings-folder setting (N2) are removed; audio always lives in `raw/`. Audio retention (D9) must be re-decided in Phase 5 because there is now one copy of the audio. |
 
 ## Phase 5 decisions (search and audio clean-up)
