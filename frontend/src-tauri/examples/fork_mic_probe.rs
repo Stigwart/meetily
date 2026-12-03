@@ -11,6 +11,10 @@ fn main() {
     use std::collections::BTreeSet;
     use std::io::Write;
 
+    if std::env::args().any(|a| a == "--tabs-once") {
+        println!("{:?}", meet_tabs());
+        return;
+    }
     let log_path = std::env::args()
         .nth(1)
         .unwrap_or_else(|| "mic-probe.log".to_string());
@@ -85,13 +89,15 @@ fn main() {
 #[cfg(target_os = "macos")]
 fn meet_tabs() -> std::collections::BTreeSet<String> {
     let script = r#"
+set sep to "|||"
+set nl to (ASCII character 10)
 if application "Google Chrome" is running then
     tell application "Google Chrome"
         set out to ""
         repeat with w in windows
             repeat with t in tabs of w
                 set u to URL of t
-                if u starts with "https://meet.google.com/" or u contains "zoom.us/" then set out to out & u & tab & (title of t) & linefeed
+                if u starts with "https://meet.google.com/" or u contains "zoom.us/" then set out to out & u & sep & (title of t) & nl
             end repeat
         end repeat
         return out
@@ -114,7 +120,7 @@ return ""
     String::from_utf8_lossy(&output.stdout)
         .lines()
         .filter_map(|line| {
-            let (url, title) = line.split_once('\t')?;
+            let (url, title) = line.split_once("|||")?;
             // Drop everything after "?" (Zoom puts passwords there).
             let address = url
                 .strip_prefix("https://")?
