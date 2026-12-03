@@ -6,8 +6,8 @@ Decisions made by Stuart Davis for this fork. See `SPEC.md` section 4 for the op
 
 | # | Decision | Answer | What it means |
 |---|---|---|---|
-| D1 | App name and identity | New name and bundle ID. Name: **Earshot**, bundle ID `com.stigwart.earshot` | Runs separately from the official Meetily app and does not use its name or logo. Stuart asked Claude Code to choose a name that avoids "Meetily"; the name can still be changed before the Phase 0 rename is merged. |
-| D2 | Import existing meetings | **Yes** | One-time import on first launch from `~/Library/Application Support/com.meetily.ai` (database, recordings and downloaded models). The original folder is left untouched. |
+| D1 | App name and identity | New name and bundle ID. Name: **Meetnote**, bundle ID `com.stigwart.meetnote` | Runs separately from the official Meetily app and does not use its name or logo. Name chosen by Stuart (see N4). Remaining references to Meetily are removed as each feature area is built. |
+| D2 | Import existing meetings | **Yes** | One-time import on first launch from `~/Library/Application Support/com.meetily.ai` (database, settings, notification settings, custom templates and downloaded AI models). Recordings are not copied or moved (see N2). The original folders are left untouched. |
 | D3 | Code signing | **(b) Free self-signed certificate** in the login Keychain | Permissions should persist between updates (to be validated in Phase 7). First launch needs right-click → Open. No notarisation. |
 | D4 | How releases are built | **(a) Release script on Stuart's Mac** | `scripts/release.sh` builds, signs and publishes to GitHub Releases. Signing keys never leave the Mac. |
 | D5 | Calendar source | **(b) Google Calendar API directly** | Needs a Google Cloud project, an OAuth client and a one-time Google sign-in in the app (read-only calendar scope). Tokens are stored in the macOS Keychain. Set-up steps will be documented in `USER-GUIDE.md`. |
@@ -16,8 +16,21 @@ Decisions made by Stuart Davis for this fork. See `SPEC.md` section 4 for the op
 | D8 | Notion export | **Left out of v1** – local folder export only | The Notion parts of F1 are not built. |
 | D9 | Audio retention default | **Delete after 30 days** | Applies to the app's internal audio only. Transcripts, summaries and exported files are never deleted automatically. |
 
+## Phase 0 decisions (3 December 2026)
+
+| # | Decision | Answer | What it means |
+|---|---|---|---|
+| N1 | Usage analytics (upstream: opt-in PostHog, sent to the upstream owner's account) | **(a) Remove completely** | The PostHog library and project key are removed, no analytics client is ever created, and the consent switch is gone from Settings and About. |
+| N2 | Recordings folder | **(a) Keep existing recordings where they are; new recordings go to `~/Movies/Meetnote`; make the folder configurable** | Old meetings keep pointing at `~/Movies/meetily-recordings`. Settings → Recording has "Change…" and "Use default" buttons. |
+| N3 | API keys stored unencrypted in the database (upstream design) | **(a) Accept for now** | The import copies them as they are. Moving them to the macOS Keychain is a possible later improvement. |
+| N4 | App name | **Meetnote** | Replaces the placeholder name "Earshot". |
+
 ## New decisions and findings
 
 | Date | Item | Outcome |
 |---|---|---|
-| 3 Dec 2026 | Toolchain: the upstream build needs the full Xcode app (the `cidre` audio library runs `xcodebuild`), not only the Command Line Tools. Upstream's build guide does not mention this. | Stuart to install Xcode from the App Store. To be added to `UPSTREAM-SYNC.md` and `RELEASING.md`. |
+| 3 Dec 2026 | Toolchain: the upstream build needs the full Xcode app (the `cidre` audio library runs `xcodebuild`), not only the Command Line Tools. Upstream's build guide does not mention this. | Stuart installed Xcode 27.2. To be added to `UPSTREAM-SYNC.md` and `RELEASING.md`. |
+| 3 Dec 2026 | Toolchain: `pnpm tauri:dev` fails unless the `llama-helper` sidecar has been built and copied into `frontend/src-tauri/binaries/` first. Upstream only does this in CI. | `scripts/fork/dev.sh` builds it when missing and then starts the app. |
+| 3 Dec 2026 | In-app updater pointed at upstream's releases and signing key. | Disabled in Phase 0 (plugin not loaded, no update checks). Re-enabled with the fork's own key and release feed in Phase 7. |
+| 3 Dec 2026 | Upstream's `pnpm lint` is not set up (ESLint is not installed and `next lint` asks to be configured), and the frontend tests need `bun`, which is not installed. | Open: decide whether to add ESLint and bun as dev tools. Until then the frontend gate is the TypeScript typecheck and a production build. |
+| 3 Dec 2026 | Upstream test `audio::incremental_saver::tests::test_checkpoint_creation` fails unless `ffmpeg` is on the PATH. | Not a fork regression. Passes when the bundled FFmpeg is put on the PATH. |

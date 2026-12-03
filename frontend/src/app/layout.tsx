@@ -25,6 +25,7 @@ import { RecordingPostProcessingProvider } from '@/contexts/RecordingPostProcess
 import { ImportAudioDialog, ImportDropOverlay } from '@/components/ImportAudio'
 import { ImportDialogProvider } from '@/contexts/ImportDialogContext'
 import { isAudioExtension, getAudioFormatsDisplayList } from '@/constants/audioFormats'
+import ForkStartupNotices from '@/components/ForkStartupNotices' // FORK
 
 
 const sourceSans3 = Source_Sans_3({
@@ -276,6 +277,8 @@ export default function RootLayout({
           </RecordingStateProvider>
         </AnalyticsProvider>
 
+        {/* FORK: one-off notices from fork-only startup work */}
+        <ForkStartupNotices />
         <Toaster position="bottom-center" richColors closeButton />
       </body>
     </html>

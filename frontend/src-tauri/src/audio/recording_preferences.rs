@@ -246,9 +246,9 @@ pub fn get_default_recordings_folder() -> PathBuf {
 
     #[cfg(target_os = "macos")]
     {
-        // macOS: ~/Movies/meetily-recordings
+        // FORK: macOS default is ~/Movies/Meetnote (upstream: ~/Movies/meetily-recordings)
         if let Some(movies_dir) = dirs::video_dir() {
-            movies_dir.join("meetily-recordings")
+            movies_dir.join("Meetnote")
         } else {
             // Fallback to Documents if Movies folder is not available
             dirs::document_dir()
@@ -476,13 +476,29 @@ pub async fn open_recordings_folder<R: Runtime>(app: AppHandle<R>) -> Result<(),
 
 #[tauri::command]
 pub async fn select_recording_folder<R: Runtime>(
-    _app: AppHandle<R>,
+    app: AppHandle<R>,
 ) -> Result<Option<String>, String> {
-    // Use Tauri's dialog to select folder
-    // For now, return None - this would need to be implemented with tauri-plugin-dialog
-    // when it's available in the Cargo.toml
-    warn!("Folder selection not yet implemented - using dialog plugin");
-    Ok(None)
+    // FORK: implemented with the native folder picker (upstream left this as a stub).
+    // Returns None if the user cancels. Saving the choice is done by the caller.
+    use tauri_plugin_dialog::DialogExt;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog()
+        .file()
+        .set_title("Choose where recordings are saved")
+        .set_can_create_directories(true)
+        .pick_folder(move |folder| {
+            let _ = tx.send(folder);
+        });
+    let folder = rx
+        .await
+        .map_err(|e| format!("Folder picker closed unexpectedly: {}", e))?;
+    match folder {
+        Some(folder) => folder
+            .into_path()
+            .map(|p| Some(p.to_string_lossy().to_string()))
+            .map_err(|e| format!("Unsupported folder: {}", e)),
+        None => Ok(None),
+    }
 }
 
 // Backend selection commands
