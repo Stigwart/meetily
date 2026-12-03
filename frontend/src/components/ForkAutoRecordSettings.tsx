@@ -219,8 +219,9 @@ export function ForkAutoRecordSettings() {
         <div className="flex-1">
           <div className="font-medium">Record calls automatically</div>
           <div className="text-sm text-gray-600">
-            Works with any calling app, including Zoom, Google Meet and Slack huddles in Chrome. The menu bar shows
-            a countdown before each start and stop, with Cancel and Keep recording in the menu.
+            Works with any calling app, including Zoom, Google Meet and Slack huddles in Chrome.
+            <br />
+            The menu bar shows a countdown before each start and stop, with Cancel and Keep recording in the menu.
           </div>
           <div className="text-sm mt-2">
             <span className="text-gray-500">Now: </span>

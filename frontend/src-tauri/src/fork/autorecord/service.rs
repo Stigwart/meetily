@@ -187,7 +187,8 @@ fn refresh<R: Runtime>(app: &AppHandle<R>) {
 
 fn publish<R: Runtime>(app: &AppHandle<R>, report: &Report, kind_changed: bool) {
     if let Some(tray) = app.tray_by_id("main-tray") {
-        let _ = tray.set_title(tray_title(report));
+        // An empty title clears the text; `None` leaves the old text on macOS.
+        let _ = tray.set_title(Some(tray_title(report).unwrap_or_default()));
     }
     if kind_changed {
         crate::tray::update_tray_menu(app);
