@@ -66,10 +66,10 @@ fn main() {
             }
             if chrome_active {
                 if current.1.is_empty() {
-                    say("  Chrome Meet tabs: none".to_string());
+                    say("  Chrome call tabs: none".to_string());
                 } else {
                     say(format!(
-                        "  Chrome Meet tabs: {}",
+                        "  Chrome call tabs: {}",
                         current.1.iter().cloned().collect::<Vec<_>>().join(", ")
                     ));
                 }
@@ -91,7 +91,7 @@ if application "Google Chrome" is running then
         repeat with w in windows
             repeat with t in tabs of w
                 set u to URL of t
-                if u starts with "https://meet.google.com/" then set out to out & u & tab & (title of t) & linefeed
+                if u starts with "https://meet.google.com/" or u contains "zoom.us/" then set out to out & u & tab & (title of t) & linefeed
             end repeat
         end repeat
         return out
@@ -115,9 +115,13 @@ return ""
         .lines()
         .filter_map(|line| {
             let (url, title) = line.split_once('\t')?;
-            let path = url.strip_prefix("https://meet.google.com/")?;
-            let path = path.split(['?', '#']).next().unwrap_or("");
-            Some(format!("meet.google.com/{} | {}", path, title.trim()))
+            // Drop everything after "?" (Zoom puts passwords there).
+            let address = url
+                .strip_prefix("https://")?
+                .split(['?', '#'])
+                .next()
+                .unwrap_or("");
+            Some(format!("{} | {}", address, title.trim()))
         })
         .collect()
 }
