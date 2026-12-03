@@ -31,6 +31,8 @@ pub struct CalendarInfo {
     pub organiser: Option<String>,
     pub attendees: Vec<Attendee>,
     pub conference_url: Option<String>,
+    /// Agenda / description (max 2,000 characters). In `meeting.json` only.
+    pub description: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -403,6 +405,7 @@ updated: 2026-12-03T15:01:00+00:00
                 email: Some("ed@example.com".into()),
             }],
             conference_url: Some("https://meet.google.com/abc-defg-hij".into()),
+            description: None,
         });
         let fm = front_matter(&doc, "meeting-summary", &sample_refs());
         assert!(fm.contains(

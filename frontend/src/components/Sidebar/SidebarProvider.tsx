@@ -133,6 +133,18 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
     fetchMeetings();
   }, [serverAddress, fetchMeetings]);
 
+  // FORK: F3 - a calendar match may rename a meeting; refresh the list.
+  useEffect(() => {
+    const unlisten = import('@tauri-apps/api/event').then(({ listen }) =>
+      listen<{ title: string | null }>('fork-calendar-updated', event => {
+        if (event.payload.title) fetchMeetings();
+      }),
+    );
+    return () => {
+      unlisten.then(fn => fn());
+    };
+  }, [fetchMeetings]);
+
   useEffect(() => {
     const fetchSettings = async () => {
       setServerAddress('http://localhost:5167');

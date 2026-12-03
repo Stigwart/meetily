@@ -350,6 +350,12 @@ impl SummaryService {
             "Starting background processing for meeting_id: {}",
             meeting_id
         );
+        // FORK: F3 - give the summary the calendar's attendees and agenda.
+        let custom_prompt = match crate::fork::calendar::service::summary_context(&pool, &meeting_id).await {
+            Some(context) if custom_prompt.trim().is_empty() => context,
+            Some(context) => format!("{}\n\n{}", custom_prompt, context),
+            None => custom_prompt,
+        };
 
         // Parse provider
         let provider = match LLMProvider::from_str(&model_provider) {
@@ -575,6 +581,10 @@ impl SummaryService {
 
         match result {
             Ok(generated) => {
+                // FORK: F3 - every summary gets a "Meeting details" section, whatever the template.
+                let mut generated = generated;
+                generated.final_markdown =
+                    crate::fork::calendar::service::with_details(&pool, &meeting_id, &generated.final_markdown).await;
                 info!(
                     "✓ Successfully processed {} chunks for meeting_id: {}. Duration: {:.2}s",
                     generated.successful_chunk_count, meeting_id, duration
@@ -606,10 +616,14 @@ impl SummaryService {
                 .await
                 {
                     Ok(true) => {
-                        if let Some(name) =
-                            extract_meeting_name_from_markdown(&generated.final_markdown)
-                                .filter(|name| !name.is_empty())
-                        {
+                        // FORK: F3 - a calendar title is kept; other titles keep their date prefix.
+                        let fork_ai_name = extract_meeting_name_from_markdown(&generated.final_markdown)
+                            .filter(|name| !name.is_empty());
+                        let fork_title = match fork_ai_name {
+                            Some(name) => crate::fork::calendar::apply::ai_title(&pool, &meeting_id, &name).await,
+                            None => None,
+                        };
+                        if let Some(name) = fork_title {
                             if let Err(error) =
                                 MeetingsRepository::update_meeting_name(&pool, &meeting_id, &name)
                                     .await

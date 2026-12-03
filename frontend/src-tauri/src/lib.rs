@@ -721,6 +721,7 @@ pub fn run() {
             tauri::async_runtime::block_on(fork::recordings::init(&_app.handle()));
             fork::export::service::start(&_app.handle());
             fork::autorecord::service::start(&_app.handle()); // FORK: F2
+            fork::calendar::service::start(&_app.handle()); // FORK: F3
 
             // Initialize bundled templates directory for dynamic template discovery
             log::info!("Initializing bundled templates directory...");
@@ -771,6 +772,15 @@ pub fn run() {
             fork::autorecord::commands::fork_autorecord_keep, // FORK
             fork::autorecord::commands::fork_autorecord_permissions, // FORK
             fork::autorecord::commands::fork_autorecord_mic_apps, // FORK
+            fork::calendar::commands::fork_calendar_status, // FORK
+            fork::calendar::commands::fork_calendar_set_client, // FORK
+            fork::calendar::commands::fork_calendar_connect, // FORK
+            fork::calendar::commands::fork_calendar_disconnect, // FORK
+            fork::calendar::commands::fork_calendar_for_meeting, // FORK
+            fork::calendar::commands::fork_calendar_day_events, // FORK
+            fork::calendar::commands::fork_calendar_pick_event, // FORK
+            fork::calendar::commands::fork_calendar_clear_event, // FORK
+            fork::calendar::commands::fork_calendar_rematch, // FORK
             fork::autorecord::commands::fork_autorecord_open_permission, // FORK
             analytics::commands::init_analytics,
             analytics::commands::disable_analytics,

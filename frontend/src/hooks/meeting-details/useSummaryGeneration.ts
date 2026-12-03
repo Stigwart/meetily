@@ -244,7 +244,8 @@ export function useSummaryGeneration({
         return;
       }
       const metadata = readSummaryMetadata(pollingResult.data);
-      const meetingName = metadata.meetingName || pollingResult.meetingName;
+      // FORK: F3 - the saved title wins (it may come from the calendar).
+      const meetingName = pollingResult.meetingName || metadata.meetingName;
       if (meetingName) {
         updateMeetingTitle(meetingName);
       }

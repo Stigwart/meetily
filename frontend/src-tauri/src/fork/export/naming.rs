@@ -35,10 +35,12 @@ pub fn sanitize_title(title: &str) -> String {
 
 /// `YYYY-MM-DD HHmm - <Title>` from the meeting's local start time.
 pub fn base_name(local_start: NaiveDateTime, title: &str) -> String {
+    // The app's titles start with "ddmmyy hh:mm"; the folder name already
+    // carries the date, so it is not repeated.
     format!(
         "{} - {}",
         local_start.format("%Y-%m-%d %H%M"),
-        sanitize_title(title)
+        sanitize_title(crate::fork::calendar::matching::without_prefix(title))
     )
 }
 
@@ -125,6 +127,11 @@ mod tests {
         assert_eq!(
             base_name(at(2026, 12, 3, 14, 5), "Hustle Badger weekly sync"),
             "2026-12-03 1405 - Hustle Badger weekly sync"
+        );
+        // The app's own "ddmmyy hh:mm" title prefix is not repeated.
+        assert_eq!(
+            base_name(at(2026, 12, 3, 14, 5), "031226 14:05 Weekly sync"),
+            "2026-12-03 1405 - Weekly sync"
         );
         assert_eq!(
             base_name(at(2026, 1, 9, 9, 0), "1:1"),

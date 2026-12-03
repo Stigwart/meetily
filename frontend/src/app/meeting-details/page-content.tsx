@@ -75,6 +75,21 @@ export default function PageContent({
 
   // Custom hooks
   const meetingData = useMeetingData({ meeting, summaryData, onMeetingUpdated });
+
+  // FORK: F3 - a calendar match may rename this meeting while it is open.
+  const forkUpdateTitle = meetingData.updateMeetingTitle;
+  useEffect(() => {
+    const unlisten = import('@tauri-apps/api/event').then(({ listen }) =>
+      listen<{ meeting_id: string; title: string | null }>('fork-calendar-updated', event => {
+        if (event.payload.meeting_id === meeting.id && event.payload.title) {
+          forkUpdateTitle(event.payload.title);
+        }
+      }),
+    );
+    return () => {
+      unlisten.then(fn => fn());
+    };
+  }, [meeting.id, forkUpdateTitle]);
   const templates = useTemplates();
 
   // Callback to register the modal open function

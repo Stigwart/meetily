@@ -49,6 +49,7 @@ struct Shared {
     chrome_tabs: Option<Vec<ChromeTab>>,
     chrome_asked_at: Option<Instant>,
     chrome_automation: AutomationState,
+    gate: Option<Gate>,
 }
 
 static STARTED: Lazy<Instant> = Lazy::new(Instant::now);
@@ -63,8 +64,138 @@ static SHARED: Lazy<Mutex<Shared>> = Lazy::new(|| {
         chrome_tabs: None,
         chrome_asked_at: None,
         chrome_automation: AutomationState::Unknown,
+        gate: None,
     })
 });
+
+/// The calendar's say on the call in progress (F3 `#norecord`). While it is
+/// being asked, or if the answer is "do not record", the call is hidden from
+/// the decision logic.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum GateState {
+    Checking,
+    Allowed,
+    Blocked,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Gate {
+    app_key: String,
+    label: String,
+    state: GateState,
+    absent_since: Option<Duration>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum GateStep {
+    /// Let the decision logic see the call (or the lack of one).
+    Pass,
+    /// Hide the call for now.
+    Hold,
+    /// Hide the call and ask the calendar about it.
+    Check,
+}
+
+/// A call's verdict is forgotten once its app has been off the microphone this long.
+const GATE_FORGET: Duration = Duration::from_secs(30);
+
+fn gate_step(
+    gate: &mut Option<Gate>,
+    call: Option<&Call>,
+    now: Duration,
+    calendar_connected: bool,
+) -> GateStep {
+    if !calendar_connected {
+        *gate = None;
+        return GateStep::Pass;
+    }
+    match call {
+        None => {
+            if let Some(current) = gate {
+                let since = *current.absent_since.get_or_insert(now);
+                if now.saturating_sub(since) >= GATE_FORGET {
+                    *gate = None;
+                }
+            }
+            GateStep::Pass
+        }
+        Some(call) => match gate {
+            Some(current) if current.app_key == call.app_key => {
+                current.absent_since = None;
+                if call.is_specific() {
+                    current.label = call.label.clone();
+                }
+                match current.state {
+                    GateState::Allowed => GateStep::Pass,
+                    GateState::Checking | GateState::Blocked => GateStep::Hold,
+                }
+            }
+            _ => {
+                *gate = Some(Gate {
+                    app_key: call.app_key.clone(),
+                    label: call.label.clone(),
+                    state: GateState::Checking,
+                    absent_since: None,
+                });
+                GateStep::Check
+            }
+        },
+    }
+}
+
+/// Asks the calendar whether this call may be recorded, and stores the answer.
+fn check_calendar<R: Runtime>(app: &AppHandle<R>, call: Call) {
+    use crate::fork::calendar::service::{call_verdict, Verdict};
+
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let verdict = tokio::time::timeout(
+            Duration::from_secs(25),
+            call_verdict(&app, call.meet_code.clone()),
+        )
+        .await
+        .unwrap_or(Verdict::Unreachable {
+            reason: "the calendar did not answer in time".to_string(),
+        });
+        let state = if verdict == Verdict::Allowed {
+            GateState::Allowed
+        } else {
+            GateState::Blocked
+        };
+        {
+            let mut shared = shared();
+            match shared.gate.as_mut() {
+                Some(gate) if gate.app_key == call.app_key && gate.state == GateState::Checking => {
+                    gate.state = state
+                }
+                // The call ended or changed while the calendar was being asked.
+                _ => return,
+            }
+        }
+        match verdict {
+            Verdict::Allowed => {}
+            Verdict::NoRecord { event_title } => {
+                log::info!("Auto-record: call skipped, its calendar event is tagged #norecord");
+                notify(
+                    &app,
+                    "Not recording this call",
+                    &format!("“{}” is marked #norecord in your calendar.", event_title),
+                );
+            }
+            Verdict::Unreachable { reason } => {
+                log::warn!(
+                    "Auto-record: call skipped, calendar unreachable: {}",
+                    reason
+                );
+                notify(
+                    &app,
+                    "Auto-record skipped this call",
+                    &format!("Meetnote could not check your calendar for #norecord ({}). Start recording from the menu bar if you want this call recorded.", reason),
+                );
+            }
+        }
+    });
+}
 
 fn shared() -> std::sync::MutexGuard<'static, Shared> {
     SHARED.lock().unwrap_or_else(|e| e.into_inner())
@@ -348,14 +479,25 @@ async fn tick<R: Runtime>(app: &AppHandle<R>) {
         }
     }
 
+    let calendar_connected = !crate::fork::calendar::service::accounts(app).is_empty();
+    let mut to_check: Option<Call> = None;
     let (actions, report, kind_changed) = {
         let mut shared = shared();
-        let call = rules::detect(
+        let seen = rules::detect(
             &snapshot.mic_users,
             shared.chrome_tabs.as_deref(),
             &settings.ignored_apps,
         );
         let now = STARTED.elapsed();
+        // F3: a call is only acted on once the calendar has had its say.
+        let call = match gate_step(&mut shared.gate, seen.as_ref(), now, calendar_connected) {
+            GateStep::Pass => seen,
+            GateStep::Hold => None,
+            GateStep::Check => {
+                to_check = seen;
+                None
+            }
+        };
         let tick = Tick {
             now,
             call,
@@ -365,9 +507,17 @@ async fn tick<R: Runtime>(app: &AppHandle<R>) {
         let mut config = Config::new(settings.start_countdown_secs, settings.stop_grace_secs);
         config.stop_manual_after_call = settings.stop_manual_after_call;
         let actions = shared.machine.tick(&tick, &config);
+        let mut status = shared.machine.status(now);
+        if let (Status::Watching, Some(gate)) = (&status, &shared.gate) {
+            if gate.state == GateState::Blocked && gate.absent_since.is_none() {
+                status = Status::Skipping {
+                    app: gate.label.clone(),
+                };
+            }
+        }
         let report = Report {
             enabled: true,
-            status: Some(shared.machine.status(now)),
+            status: Some(status),
             chrome_automation: shared.chrome_automation,
         };
         if report == shared.report {
@@ -379,6 +529,9 @@ async fn tick<R: Runtime>(app: &AppHandle<R>) {
         }
     };
 
+    if let Some(call) = to_check {
+        check_calendar(app, call);
+    }
     for action in actions {
         match action {
             Action::Start(call) => start_recording(app, &call, &settings),
@@ -428,6 +581,104 @@ mod tests {
             status: Some(status),
             chrome_automation: AutomationState::Unknown,
         }
+    }
+
+    fn call(app_key: &str, label: &str) -> Call {
+        Call {
+            app_key: app_key.into(),
+            label: label.into(),
+            source: "zoom".into(),
+            meet_code: None,
+        }
+    }
+
+    #[test]
+    fn without_a_calendar_calls_pass_straight_through() {
+        let mut gate = None;
+        assert_eq!(
+            gate_step(
+                &mut gate,
+                Some(&call("us.zoom.xos", "Zoom")),
+                Duration::from_secs(1),
+                false
+            ),
+            GateStep::Pass
+        );
+        assert_eq!(gate, None);
+    }
+
+    #[test]
+    fn a_new_call_waits_for_the_calendar_and_the_answer_lasts_for_the_call() {
+        let zoom = call("us.zoom.xos", "Zoom");
+        let secs = Duration::from_secs;
+        let mut gate = None;
+        assert_eq!(
+            gate_step(&mut gate, Some(&zoom), secs(1), true),
+            GateStep::Check
+        );
+        assert_eq!(
+            gate_step(&mut gate, Some(&zoom), secs(2), true),
+            GateStep::Hold,
+            "asked once, not every second"
+        );
+        gate.as_mut().unwrap().state = GateState::Allowed;
+        assert_eq!(
+            gate_step(&mut gate, Some(&zoom), secs(3), true),
+            GateStep::Pass
+        );
+        // A short gap (joining from the preview screen) keeps the answer.
+        assert_eq!(gate_step(&mut gate, None, secs(4), true), GateStep::Pass);
+        assert_eq!(
+            gate_step(&mut gate, Some(&zoom), secs(8), true),
+            GateStep::Pass
+        );
+        // After the call has been gone for a while, the next call is asked about again.
+        assert_eq!(gate_step(&mut gate, None, secs(10), true), GateStep::Pass);
+        assert_eq!(gate_step(&mut gate, None, secs(41), true), GateStep::Pass);
+        assert_eq!(gate, None);
+        assert_eq!(
+            gate_step(&mut gate, Some(&zoom), secs(42), true),
+            GateStep::Check
+        );
+    }
+
+    #[test]
+    fn a_blocked_call_stays_hidden_but_another_apps_call_is_asked_about() {
+        let secs = Duration::from_secs;
+        let mut gate = None;
+        gate_step(
+            &mut gate,
+            Some(&call("com.google.Chrome", "Google Chrome")),
+            secs(1),
+            true,
+        );
+        gate.as_mut().unwrap().state = GateState::Blocked;
+        let meet = Call {
+            app_key: "com.google.Chrome".into(),
+            label: "Google Meet".into(),
+            source: "google-meet".into(),
+            meet_code: None,
+        };
+        for second in 2..200 {
+            assert_eq!(
+                gate_step(&mut gate, Some(&meet), secs(second), true),
+                GateStep::Hold
+            );
+        }
+        assert_eq!(
+            gate.as_ref().unwrap().label,
+            "Google Meet",
+            "the better label is shown"
+        );
+        assert_eq!(
+            gate_step(
+                &mut gate,
+                Some(&call("us.zoom.xos", "Zoom")),
+                secs(200),
+                true
+            ),
+            GateStep::Check
+        );
     }
 
     #[test]

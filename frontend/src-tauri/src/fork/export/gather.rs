@@ -240,7 +240,7 @@ pub async fn load(
         duration_seconds: duration,
         source,
         auto_recorded: meta.auto_recorded,
-        calendar: None,
+        calendar: calendar_info(pool, meeting_id).await,
         template,
         summary_model,
         language,
@@ -252,6 +252,32 @@ pub async fn load(
         audio_source: folder.and_then(|f| find_audio(f, recording.audio_file.as_deref())),
     };
     Ok(Some((doc, meta)))
+}
+
+/// The calendar event matched to the meeting (F3), if any.
+async fn calendar_info(
+    pool: &SqlitePool,
+    meeting_id: &str,
+) -> Option<super::document::CalendarInfo> {
+    let event = crate::fork::calendar::store::get(pool, meeting_id)
+        .await
+        .ok()??
+        .event?;
+    Some(super::document::CalendarInfo {
+        event_id: Some(event.id.clone()),
+        title: Some(event.title.clone()),
+        organiser: event.organiser.as_ref().map(|p| p.display()),
+        attendees: event
+            .attendees
+            .iter()
+            .map(|p| super::document::Attendee {
+                name: p.name.clone(),
+                email: p.email.clone(),
+            })
+            .collect(),
+        conference_url: event.conference_url().map(str::to_string),
+        description: event.trimmed_description(),
+    })
 }
 
 /// Upstream writes RFC 3339 in most places but a naive `YYYY-MM-DD HH:MM:SS`
