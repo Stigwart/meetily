@@ -46,3 +46,11 @@ Stuart approved the Phase 1 plan without answering these two; the non-destructiv
 |---|---|---|
 | P2 | Dark mode for the new settings screens | Light only, matching the rest of the app (the app has no dark mode). |
 | P4 | Deleting a meeting in the app | Exported files are left alone; `meetings.jsonl` gets a line with `"deleted": true`. |
+
+## Phase 2 decisions (3 December 2026)
+
+| # | Decision | Answer | What it means |
+|---|---|---|---|
+| P2-1 | How "Cancel" (start countdown) and "Keep recording" (stop countdown) are offered. The app's notifications cannot show buttons on macOS. | **Menu bar only** | The countdown is shown in the menu bar and the Cancel / Keep recording actions are items in the menu-bar menu. Notifications are informational only. |
+| - | `#norecord` calendar rule (part of F2 in the spec) | Built in Phase 3 | It needs the calendar feature. |
+
