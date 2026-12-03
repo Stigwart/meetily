@@ -2,6 +2,7 @@
 //! that merges from upstream Meetily stay small. See `docs/fork/`.
 
 pub mod autorecord;
+pub mod calendar;
 pub mod commands;
 pub mod db_backup;
 pub mod export;

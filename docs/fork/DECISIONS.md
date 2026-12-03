@@ -62,3 +62,12 @@ Stuart approved the Phase 1 plan without answering these two; the non-destructiv
 | - | Muting in Meet and Zoom (in Chrome) | Finding: neither releases the microphone | Muting never stops a recording. |
 | - | Command-line tools that use the microphone (no app identifier) | Not detected | Only real apps trigger auto-record. |
 
+## Phase 3 decisions (3 December 2026)
+
+| # | Decision | Answer | What it means |
+|---|---|---|---|
+| P3-1 | Where the Google client ID and secret are kept | **(a) Pasted into Settings → Calendar, stored in the Keychain** | Nothing sensitive in the code, the repository or release downloads. |
+| P3-2 | Which calendars are matched | **(a) Main calendar only, but for several Google accounts** (e.g. personal + work) | Each connected account is signed in separately; the main calendar of every account is searched. |
+| P3-3 | `#norecord` when the calendar cannot be reached | **(b) Do not auto-record; notify** | `#norecord` is always honoured. A network or sign-in problem means that call is not auto-recorded and Stuart is told so he can start by hand. Applies only when at least one calendar account is connected. |
+| P3-4 | Google sign-in mode | **(b) "In production", unverified** | Stays signed in; a one-time "Google hasn't verified this app" screen. A Workspace administrator may block unverified apps for a work account. |
+

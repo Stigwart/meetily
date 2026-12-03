@@ -58,7 +58,7 @@ end: 2026-12-03T15:05:10+00:00    # or null
 duration_minutes: 30              # or null
 source: manual                    # manual | import (auto-recording sources are added in a later phase)
 auto_recorded: false
-calendar: null                    # filled in by the calendar feature: event_id, title, organiser, attendees[name,email], conference_url
+calendar: null                    # or, when a calendar event is matched: event_id, title, organiser, attendees[name,email], conference_url (meeting.json also has description: the agenda, max 2,000 characters)
 template: "standard_meeting"      # or null
 summary_model: "ollama:llama3.1"  # provider:model, or null
 summary_status: generated         # generated | pending | failed | missing

@@ -1,5 +1,6 @@
 "use client";
 
+import { ForkMeetingCalendar } from '@/components/ForkMeetingCalendar'; // FORK
 import { MeetingSummary, Summary, Transcript } from '@/types';
 import { BlockNoteSummaryView, BlockNoteSummaryViewRef } from '@/components/AISummary/BlockNoteSummaryView';
 import { EmptyStateSummary } from '@/components/EmptyStateSummary';
@@ -278,6 +279,9 @@ export function SummaryPanel({
           )}
         </div>
       </div>
+
+      {/* FORK: F3 calendar event for this meeting */}
+      <ForkMeetingCalendar meetingId={meeting.id} />
 
       {isSummaryLoading ? (
         <div className="flex items-center justify-center flex-1">

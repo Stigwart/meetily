@@ -13,10 +13,18 @@ pub fn meeting_saved<R: Runtime>(app: &AppHandle<R>, meeting_id: &str) {
 /// A recording (not an import) was saved. If auto-record started it, the
 /// meeting is labelled with the call it came from before it is exported.
 pub fn recording_saved<R: Runtime>(app: &AppHandle<R>, meeting_id: &str) {
-    if let Some(call) = crate::fork::autorecord::service::take_recorded_call() {
-        service::label_auto_recorded(app, meeting_id, call.source);
-    }
+    let call = crate::fork::autorecord::service::take_recorded_call();
+    let meet_code = call.as_ref().and_then(|call| call.meet_code.clone());
     service::meeting_saved(app, meeting_id);
+    let app = app.clone();
+    let meeting_id = meeting_id.to_string();
+    tauri::async_runtime::spawn(async move {
+        if let Some(call) = call {
+            service::label_auto_recorded(&app, &meeting_id, call.source).await;
+        }
+        // F3: find the calendar event, now that the label above is stored.
+        crate::fork::calendar::service::match_meeting(&app, &meeting_id, meet_code, false).await;
+    });
 }
 
 /// A summary finished generating.
@@ -32,4 +40,5 @@ pub fn meeting_edited<R: Runtime>(app: &AppHandle<R>, meeting_id: &str) {
 /// A meeting was deleted.
 pub fn meeting_deleted<R: Runtime>(app: &AppHandle<R>, meeting_id: &str) {
     service::meeting_deleted(app, meeting_id);
+    crate::fork::calendar::service::meeting_deleted(app, meeting_id);
 }

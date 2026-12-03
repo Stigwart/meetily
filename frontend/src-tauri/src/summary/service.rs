@@ -350,6 +350,12 @@ impl SummaryService {
             "Starting background processing for meeting_id: {}",
             meeting_id
         );
+        // FORK: F3 - give the summary the calendar's attendees and agenda.
+        let custom_prompt = match crate::fork::calendar::service::summary_context(&pool, &meeting_id).await {
+            Some(context) if custom_prompt.trim().is_empty() => context,
+            Some(context) => format!("{}\n\n{}", custom_prompt, context),
+            None => custom_prompt,
+        };
 
         // Parse provider
         let provider = match LLMProvider::from_str(&model_provider) {
@@ -606,9 +612,11 @@ impl SummaryService {
                 .await
                 {
                     Ok(true) => {
+                        // FORK: F3 - a title taken from the calendar is kept.
+                        let fork_may_rename = crate::fork::calendar::apply::ai_may_rename(&pool, &meeting_id).await;
                         if let Some(name) =
                             extract_meeting_name_from_markdown(&generated.final_markdown)
-                                .filter(|name| !name.is_empty())
+                                .filter(|name| !name.is_empty() && fork_may_rename)
                         {
                             if let Err(error) =
                                 MeetingsRepository::update_meeting_name(&pool, &meeting_id, &name)
