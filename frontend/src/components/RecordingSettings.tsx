@@ -8,6 +8,7 @@ import { cachedDeviceLabel } from '@/lib/audioDevices';
 import { toast } from 'sonner';
 import { useRecordingState } from '@/contexts/RecordingStateContext';
 import { useConfig } from '@/contexts/ConfigContext';
+import { ForkSpeakerSettings } from '@/components/ForkSpeakers'; // FORK
 
 export interface RecordingPreferences {
   device_selection_version: [number, number];
@@ -195,6 +196,9 @@ export function RecordingSettings({ onSave }: RecordingSettingsProps) {
           disabled={saving}
         />
       </div>
+
+      {/* FORK: F8 - Me vs Them speaker labels */}
+      <ForkSpeakerSettings />
 
       {/* Folder Location - Only shown when auto_save is enabled */}
       {preferences.auto_save && (

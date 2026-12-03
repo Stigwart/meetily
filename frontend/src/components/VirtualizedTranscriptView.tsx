@@ -10,6 +10,7 @@ import { RecordingStatusBar } from "./RecordingStatusBar";
 import { motion, AnimatePresence } from "framer-motion";
 import { TranscriptSegmentData } from "@/types";
 import { useForkFocusLine } from "@/hooks/useForkFocusLine"; // FORK: F6
+import { ForkSpeakerLabel } from "./ForkSpeakers"; // FORK: F8
 
 export interface VirtualizedTranscriptViewProps {
     /** Transcript segments to display */
@@ -103,7 +104,11 @@ const TranscriptSegment = memo(function TranscriptSegment({
                             <p className="text-base text-gray-800 leading-relaxed">{displayText}</p>
                         </div>
                     ) : (
-                        <p className="text-base text-gray-800 leading-relaxed">{displayText}</p>
+                        <p className="text-base text-gray-800 leading-relaxed">
+                            {/* FORK: F8 - who said it */}
+                            <ForkSpeakerLabel id={id} seconds={timestamp} text={text} />
+                            {displayText}
+                        </p>
                     )}
                 </div>
             </div>

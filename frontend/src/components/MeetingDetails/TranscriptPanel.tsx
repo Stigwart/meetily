@@ -6,6 +6,7 @@ import { VirtualizedTranscriptView } from '@/components/VirtualizedTranscriptVie
 import { TranscriptButtonGroup } from './TranscriptButtonGroup';
 import { useMemo } from 'react';
 import { ForkAudioRemovedNote } from '@/components/ForkAudioCleanup'; // FORK
+import { useForkMeetingSpeakers } from '@/lib/forkSpeakers'; // FORK: F8
 
 interface TranscriptPanelProps {
   transcripts: Transcript[];
@@ -50,6 +51,8 @@ export function TranscriptPanel({
   meetingFolderPath,
   onRefetchTranscripts,
 }: TranscriptPanelProps) {
+  useForkMeetingSpeakers(meetingId); // FORK: F8 - who said each line
+
   // Convert transcripts to segments if pagination is not used but we want virtualization
   const convertedSegments = useMemo(() => {
     if (usePagination && segments) {

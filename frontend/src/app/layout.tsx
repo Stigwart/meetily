@@ -25,6 +25,7 @@ import { RecordingPostProcessingProvider } from '@/contexts/RecordingPostProcess
 import { ImportAudioDialog, ImportDropOverlay } from '@/components/ImportAudio'
 import { ImportDialogProvider } from '@/contexts/ImportDialogContext'
 import { ForkSearchPanel } from '@/components/ForkSearchPanel' // FORK
+import { ForkSpeakerFeed } from '@/components/ForkSpeakers' // FORK
 import { isAudioExtension, getAudioFormatsDisplayList } from '@/constants/audioFormats'
 import ForkStartupNotices from '@/components/ForkStartupNotices' // FORK
 
@@ -260,6 +261,7 @@ export default function RootLayout({
                               )}
                               {/* FORK: F6 search panel (Cmd+K) */}
                               {!showOnboarding && <ForkSearchPanel />}
+                              <ForkSpeakerFeed />
                               {/* Import audio overlay and dialog */}
                               <ImportDropOverlay visible={showDropOverlay} />
                               <ConditionalImportDialog

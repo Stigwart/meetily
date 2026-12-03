@@ -167,6 +167,56 @@ pub async fn label<R: Runtime>(
 mod tests {
     use super::*;
 
+    /// The whole point of the left/right file: what goes in on one side must
+    /// come back out on that side after AAC encoding and decoding.
+    #[test]
+    fn a_left_right_recording_keeps_its_sides_through_the_audio_file() {
+        let rate = 48000u32;
+        let tone: Vec<f32> = (0..rate)
+            .map(|i| (i as f32 * 440.0 * std::f32::consts::TAU / rate as f32).sin() * 0.5)
+            .collect();
+        let silence = vec![0.0f32; rate as usize];
+        // Microphone speaks for the first second, system audio for the second.
+        let mic: Vec<f32> = tone.iter().chain(silence.iter()).copied().collect();
+        let system: Vec<f32> = silence.iter().chain(tone.iter()).copied().collect();
+        let stereo = live::interleave(&mic, &system);
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("audio.mp4");
+        crate::audio::encode::encode_single_audio(bytemuck::cast_slice(&stereo), rate, 2, &path)
+            .unwrap();
+        let decoded = crate::audio::decoder::decode_audio_file(&path).unwrap();
+        assert_eq!(decoded.channels, 2);
+        assert!(
+            (decoded.duration_seconds - 2.0).abs() < 0.2,
+            "{}",
+            decoded.duration_seconds
+        );
+
+        let (left, right) = deinterleave(&decoded.samples);
+        let energy = |samples: &[f32]| {
+            samples.iter().map(|s| s * s).sum::<f32>() / samples.len().max(1) as f32
+        };
+        let half = left.len() / 2;
+        let margin = decoded.sample_rate as usize / 10;
+        assert!(
+            energy(&left[margin..half - margin]) > 0.05,
+            "microphone tone is on the left"
+        );
+        assert!(
+            energy(&right[margin..half - margin]) < 0.001,
+            "and not on the right"
+        );
+        assert!(
+            energy(&right[half + margin..right.len() - margin]) > 0.05,
+            "system tone is on the right"
+        );
+        assert!(
+            energy(&left[half + margin..left.len() - margin]) < 0.001,
+            "and not on the left"
+        );
+    }
+
     #[test]
     fn microphone_segments_come_first() {
         assert_eq!(speaker_at(None, 0), None);
