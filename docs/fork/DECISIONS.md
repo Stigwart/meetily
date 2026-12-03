@@ -113,3 +113,11 @@ Stuart: after every meeting the transcript and the right summary are created in 
 | P5-1 | Audio clean-up default (replaces D9) | **(b) Delete after 30 days** | There is now one copy of the audio (in the meeting's `raw/` folder), so this removes the only copy. Nothing is removed until Stuart has seen the space preview in Settings and started the clean-up. "Never" is available. |
 | P5-2 | Where removed audio goes | **(a) The Trash** | Recoverable until the Trash is emptied; space is freed then. |
 | P5-3 | Search shortcut and placement | **(a) Cmd+K opens a search panel** | The sidebar search box opens the same panel. Cmd+F is left free. |
+
+## Phase 6 decisions ("Me vs Them" speaker labels)
+
+| # | Decision | Answer | What it means |
+|---|---|---|---|
+| P6-1 | Echo when using laptop speakers | **(a) Text matching only, for now** | A "Me" line that closely matches an overlapping "Them" line is dropped. macOS echo cancellation on the microphone is not added (it needs a different microphone capture); revisit if speaker tests are poor. |
+| P6-2 | Default | **(a) On** | New recordings are labelled; a switch falls back to the mixed mode. |
+| P6-3 | Audio file and re-transcription | **(b) Separate left/right channels** | Left = microphone ("Me"), right = system audio ("Them"). Labels survive re-transcription; files are about twice the size and sound one-sided in other players. Older and imported single-channel recordings stay unlabelled. |
