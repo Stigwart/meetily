@@ -97,7 +97,7 @@ if application "Google Chrome" is running then
         repeat with w in windows
             repeat with t in tabs of w
                 set u to URL of t
-                if u starts with "https://meet.google.com/" or u contains "zoom.us/" then set out to out & u & sep & (title of t) & nl
+                if u starts with "https://meet.google.com/" or u contains "zoom.us/" or u contains "slack.com/" then set out to out & u & sep & (title of t) & nl
             end repeat
         end repeat
         return out
