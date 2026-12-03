@@ -1,0 +1,41 @@
+{
+  "name": "Interview",
+  "description": "A job, user-research or expert interview: who was interviewed, what they said by topic, notable quotes and follow-ups.",
+  "sections": [
+    {
+      "title": "Summary",
+      "instruction": "Summarise the interview in one paragraph: who was interviewed, in what capacity, and the main takeaways.",
+      "format": "paragraph"
+    },
+    {
+      "title": "About the interviewee",
+      "instruction": "Describe the interviewee's background, role and relevant experience as they described it.",
+      "format": "paragraph"
+    },
+    {
+      "title": "Questions and answers",
+      "instruction": "For each main question or topic, give the question and a concise summary of the answer, in the order they came up.",
+      "format": "list"
+    },
+    {
+      "title": "Key insights",
+      "instruction": "List the most important things learned from the interview.",
+      "format": "list"
+    },
+    {
+      "title": "Notable quotes",
+      "instruction": "List up to five short verbatim quotes from the interviewee that capture an important point, each with its transcript timestamp.",
+      "format": "list"
+    },
+    {
+      "title": "Strengths and concerns",
+      "instruction": "List strengths and concerns that are supported by what was said. Do not speculate beyond the transcript.",
+      "format": "list"
+    },
+    {
+      "title": "Follow-ups",
+      "instruction": "List open questions, things to verify and agreed next steps with their owners.",
+      "format": "list"
+    }
+  ]
+}

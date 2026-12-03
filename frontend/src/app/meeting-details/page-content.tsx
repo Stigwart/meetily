@@ -90,7 +90,7 @@ export default function PageContent({
       unlisten.then(fn => fn());
     };
   }, [meeting.id, forkUpdateTitle]);
-  const templates = useTemplates();
+  const templates = useTemplates(meeting.id); // FORK: per-meeting default
 
   // Callback to register the modal open function
   const handleRegisterModalOpen = (openFn: () => void) => {

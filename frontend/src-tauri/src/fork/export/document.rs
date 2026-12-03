@@ -79,6 +79,8 @@ pub struct MeetingDoc {
     pub segments: Vec<Segment>,
     /// The app's own audio file for this meeting, if it exists.
     pub audio_source: Option<PathBuf>,
+    /// The folder the recording's own files are in right now, if it exists.
+    pub recording_dir: Option<PathBuf>,
 }
 
 /// Names of the sibling files as they should appear inside each exported file
@@ -317,6 +319,7 @@ pub(crate) mod test_support {
                 },
             ],
             audio_source: None,
+            recording_dir: None,
         }
     }
 

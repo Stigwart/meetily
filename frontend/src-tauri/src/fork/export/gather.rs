@@ -250,6 +250,7 @@ pub async fn load(
         summary_markdown,
         segments,
         audio_source: folder.and_then(|f| find_audio(f, recording.audio_file.as_deref())),
+        recording_dir: folder.map(Path::to_path_buf),
     };
     Ok(Some((doc, meta)))
 }

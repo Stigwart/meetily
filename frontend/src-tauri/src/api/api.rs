@@ -375,6 +375,8 @@ pub async fn api_get_meetings<R: Runtime>(
 
             let result: Vec<Meeting> = meeting_models
                 .into_iter()
+                // FORK: hide the temporary meeting a template preview runs on.
+                .filter(|m| !crate::fork::templates::preview::is_preview(&m.id))
                 .map(|m| Meeting {
                     id: m.id,
                     title: m.title,
@@ -780,11 +782,13 @@ pub async fn api_delete_meeting<R: Runtime>(
     );
 
     let pool = state.db_manager.pool();
+    // FORK: remember the folder so it can go to the Trash afterwards.
+    let fork_folder = crate::fork::export::hooks::folder_before_delete(pool, &meeting_id).await;
 
     match MeetingsRepository::delete_meeting(pool, &meeting_id).await {
         Ok(true) => {
             log_info!("Successfully deleted meeting {}", meeting_id);
-            crate::fork::export::hooks::meeting_deleted(&_app, &meeting_id); // FORK: F1 export
+            crate::fork::export::hooks::meeting_deleted(&_app, &meeting_id, fork_folder); // FORK: F1 export
             Ok(serde_json::json!({
                 "status": "success",
                 "message": "Meeting deleted successfully"
@@ -1035,6 +1039,14 @@ pub async fn open_meeting_folder<R: Runtime>(
         Some(m) => {
             if let Some(folder_path) = m.folder_path {
                 log_info!("Opening meeting folder; meeting_id={}", meeting_id);
+                // FORK: recordings live in "<meeting folder>/raw"; open the meeting folder.
+                let folder_path = match std::path::Path::new(&folder_path) {
+                    p if p.file_name().map(|n| n == "raw").unwrap_or(false) => p
+                        .parent()
+                        .map(|parent| parent.to_string_lossy().to_string())
+                        .unwrap_or(folder_path.clone()),
+                    _ => folder_path,
+                };
 
                 // Verify folder exists
                 let path = std::path::Path::new(&folder_path);

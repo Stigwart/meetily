@@ -115,36 +115,9 @@ export function RecordingSettings({ onSave }: RecordingSettingsProps) {
 
   const handleOpenFolder = async () => {
     try {
-      await invoke('open_recordings_folder');
+      await invoke('fork_export_open_folder'); // FORK: meetings folder
     } catch (error) {
       console.error('Failed to open recordings folder:', error);
-    }
-  };
-
-  // FORK: recordings folder is configurable (native folder picker)
-  const handleChangeFolder = async () => {
-    try {
-      const folder = await invoke<string | null>('select_recording_folder');
-      if (!folder || folder === preferences.save_folder) return;
-      const newPreferences = { ...preferences, save_folder: folder };
-      setPreferences(newPreferences);
-      await savePreferences(newPreferences);
-    } catch (error) {
-      console.error('Failed to change recordings folder:', error);
-      toast.error('Could not change the recordings folder', { description: String(error) });
-    }
-  };
-
-  const handleResetFolder = async () => {
-    try {
-      const folder = await invoke<string>('get_default_recordings_folder_path');
-      if (folder === preferences.save_folder) return;
-      const newPreferences = { ...preferences, save_folder: folder };
-      setPreferences(newPreferences);
-      await savePreferences(newPreferences);
-    } catch (error) {
-      console.error('Failed to reset recordings folder:', error);
-      toast.error('Could not reset the recordings folder', { description: String(error) });
     }
   };
 
@@ -226,38 +199,20 @@ export function RecordingSettings({ onSave }: RecordingSettingsProps) {
       {/* Folder Location - Only shown when auto_save is enabled */}
       {preferences.auto_save && (
         <div className="space-y-4">
+          {/* FORK: audio lives in each meeting's folder; the folder is chosen under Storage & Export */}
           <div className="p-4 border rounded-lg bg-gray-50">
             <div className="font-medium mb-2">Save Location</div>
-            <div className="text-sm text-gray-600 mb-3 break-all">
-              {preferences.save_folder || 'Default folder'}
+            <div className="text-sm text-gray-600 mb-3">
+              Audio is kept in the <code>raw</code> folder inside each meeting&apos;s folder. Choose the meetings folder
+              under Settings → Storage &amp; Export.
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                onClick={handleOpenFolder}
-                className="flex items-center gap-2 px-3 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50 transition-colors"
-              >
-                <FolderOpen className="w-4 h-4" />
-                Open Folder
-              </button>
-              {/* FORK: choose or reset the recordings folder */}
-              <button
-                onClick={handleChangeFolder}
-                disabled={saving || isRecording}
-                className="px-3 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50 transition-colors disabled:opacity-50"
-              >
-                Change…
-              </button>
-              <button
-                onClick={handleResetFolder}
-                disabled={saving || isRecording}
-                className="px-3 py-2 text-sm text-gray-600 rounded-md hover:bg-gray-100 transition-colors disabled:opacity-50"
-              >
-                Use default
-              </button>
-            </div>
-            <div className="text-xs text-gray-500 mt-2">
-              Applies to new recordings. Existing recordings stay where they are.
-            </div>
+            <button
+              onClick={handleOpenFolder}
+              className="flex items-center gap-2 px-3 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50 transition-colors"
+            >
+              <FolderOpen className="w-4 h-4" />
+              Open meetings folder
+            </button>
           </div>
 
           <div className="p-4 border rounded-lg bg-blue-50">

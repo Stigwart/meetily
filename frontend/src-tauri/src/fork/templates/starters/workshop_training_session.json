@@ -1,0 +1,41 @@
+{
+  "name": "Workshop / training session",
+  "description": "A workshop, course or training session: what was taught, key concepts, exercises, questions and resources.",
+  "sections": [
+    {
+      "title": "Summary",
+      "instruction": "Summarise the session in one paragraph: the subject, who led it, and what attendees should now be able to do.",
+      "format": "paragraph"
+    },
+    {
+      "title": "Topics covered",
+      "instruction": "List the topics in the order they were covered, with one line on each.",
+      "format": "list"
+    },
+    {
+      "title": "Key concepts and takeaways",
+      "instruction": "Explain the most important ideas, frameworks, steps or rules that were taught, clearly enough to revise from.",
+      "format": "list"
+    },
+    {
+      "title": "Exercises and examples",
+      "instruction": "List the exercises, demonstrations and worked examples, with what each one showed.",
+      "format": "list"
+    },
+    {
+      "title": "Questions and answers",
+      "instruction": "List questions asked by attendees with the answers given.",
+      "format": "list"
+    },
+    {
+      "title": "Tools and resources",
+      "instruction": "List tools, links, books, files or other resources that were mentioned.",
+      "format": "list"
+    },
+    {
+      "title": "Homework and next steps",
+      "instruction": "List anything attendees were asked to do afterwards and when the next session is, if mentioned.",
+      "format": "list"
+    }
+  ]
+}

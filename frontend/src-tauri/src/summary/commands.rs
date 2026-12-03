@@ -483,10 +483,38 @@ pub async fn api_process_transcript<R: Runtime>(
         &model
     );
 
-    let pool = state.db_manager.pool().clone();
-    let final_prompt = custom_prompt.unwrap_or_else(|| "".to_string());
-    let final_template_id = template_id.unwrap_or_else(|| "daily_standup".to_string());
+    // FORK: the body moved to `start_summary` so background summaries share it.
+    start_summary(
+        app,
+        state.db_manager.pool().clone(),
+        text,
+        model,
+        model_name,
+        m_id,
+        custom_prompt.unwrap_or_default(),
+        template_id.unwrap_or_else(|| "daily_standup".to_string()),
+        summary_language,
+        _chunk_size.unwrap_or(40000),
+        _overlap.unwrap_or(1000),
+    )
+    .await
+}
 
+/// FORK: starts a summary (extracted from `api_process_transcript`, unchanged).
+#[allow(clippy::too_many_arguments)]
+pub async fn start_summary<R: Runtime>(
+    app: AppHandle<R>,
+    pool: sqlx::SqlitePool,
+    text: String,
+    model: String,
+    model_name: String,
+    m_id: String,
+    final_prompt: String,
+    final_template_id: String,
+    summary_language: Option<String>,
+    chunk_size: i32,
+    overlap: i32,
+) -> Result<ProcessTranscriptResponse, String> {
     // Normalise empty / whitespace-only to None so "" and null behave identically
     let summary_language = summary_language.and_then(|s| {
         let t = s.trim();
@@ -500,8 +528,6 @@ pub async fn api_process_transcript<R: Runtime>(
         .await
         .map_err(|e| format!("Failed to initialize process: {}", e))?;
 
-    let chunk_size = _chunk_size.unwrap_or(40000);
-    let overlap = _overlap.unwrap_or(1000);
     if let Err(error) = TranscriptChunksRepository::save_transcript_data(
         &pool,
         &m_id,

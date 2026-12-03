@@ -74,3 +74,35 @@ Stuart approved the Phase 1 plan without answering these two; the non-destructiv
 | - | Upstream renames a meeting to the AI summary's heading after every summary, including titles typed by hand | Finding | Stopped for calendar titles only (see P3-5). Hand-typed titles are still overwritten by upstream; open question for Stuart. |
 | P3-6 | What the summariser sees and shows (Stuart, after testing) | **All meeting details go to the AI, and every summary carries a "Meeting details" section** | The AI is given the date, time, length, how it was recorded, calendar title, organiser, invited people, call link, names of attached files and the agenda, plus the transcript and the "context for AI summary" box. Meetnote itself then inserts a "Meeting details" section under the summary's title, so it appears with every template and every AI model. Attached files are listed by name and link only; their contents are not read (that would need Google Drive access). Agendas are converted from Google's HTML to plain text. Section labels are in English even when the summary is translated. |
 | - | "Notes" | Finding | The app has no separate notes feature in use (upstream's notes table is empty and unused). The "Add context for AI summary" box on the meeting page is what reaches the summariser. |
+
+## Phase 4 decisions (3 December 2026)
+
+| # | Decision | Answer | What it means |
+|---|---|---|---|
+| P4-1 | Vocabulary correction pairs and past meetings | **(b) New recordings, plus an "Apply to past meetings" button** | The button changes stored transcripts; the database is backed up first. |
+| P4-2 | Where custom templates are stored | **(b) In Meetnote's main data folder** | One small edit to upstream's template loader. |
+| P4-3 | "Meeting details" section with custom templates | **(a) Always** | Same for every template. |
+| - | Parakeet and vocabulary | Finding | Parakeet (the engine Stuart uses) cannot take a vocabulary. With Parakeet the vocabulary only drives correction pairs and summary spelling. Whisper gets the terms as its initial prompt. |
+| - | Attendee names and Whisper | Finding | A meeting is matched to its calendar event after the recording ends, so during a live Whisper recording only the global terms are used. Attendee names and companies are used for re-transcription and for summaries. |
+
+### One folder per meeting (Stuart's change to F1, 3 December 2026)
+
+Stuart: after every meeting the transcript and the right summary are created in the background and saved to the output folder; all meeting content lives in that one place; nothing stays in `~/Movies`.
+
+```
+<output folder>/<ddmmyy hhmm Title>/
+    raw/            audio.mp4, metadata.json, transcripts.json, meeting.json
+    transcript.md
+    summary.md
+```
+
+| # | Decision | Answer | What it means |
+|---|---|---|---|
+| S1 | How recordings reach the folder | **(a) Record locally, then move** | Recording goes to a working folder inside Meetnote's data and is moved when finished. If the output folder is unavailable the meeting waits and is moved later. Recording never depends on a cloud drive. |
+| S2 | Folder name | **(a) `ddmmyy hhmm Title`** | No colon (unsafe in folder names). Does not sort by date in Finder; accepted. |
+| S3 | When the title changes | **(a) The folder is renamed** | Links held by other tools break on rename; `meetings.jsonl` always has the current path. Replaces Phase 1's "folder name never changes". |
+| S4 | Deleting a meeting in the app | **(a) Its folder goes to the Trash** | Replaces Phase 1 default P4. |
+| S5 | Existing meetings and the Movies folders | **(a) Move into the new layout** | Stuart sees the result before anything in `~/Movies` is removed. |
+| S6 | Auto-summary for very short recordings | **(a) Skip under 1 minute** | |
+| - | Consequences | | The "separate folders per file type" and "export audio" options and the recordings-folder setting (N2) are removed; audio always lives in `raw/`. Audio retention (D9) must be re-decided in Phase 5 because there is now one copy of the audio. |
+

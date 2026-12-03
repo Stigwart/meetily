@@ -1,0 +1,42 @@
+{
+  "name": "1:1",
+  "description": "A one-to-one conversation: updates, feedback, blockers, development and agreed actions.",
+  "sections": [
+    {
+      "title": "Summary",
+      "instruction": "Summarise the conversation in two or three sentences.",
+      "format": "paragraph"
+    },
+    {
+      "title": "Updates",
+      "instruction": "List the progress and news each person shared since the last conversation.",
+      "format": "list"
+    },
+    {
+      "title": "Challenges and blockers",
+      "instruction": "List problems, blockers or worries that were raised, and any help that was asked for.",
+      "format": "list"
+    },
+    {
+      "title": "Feedback",
+      "instruction": "List feedback given in either direction, saying who gave it to whom. Keep the wording neutral and factual.",
+      "format": "list"
+    },
+    {
+      "title": "Growth and development",
+      "instruction": "Summarise anything said about goals, career, skills or wellbeing. Write 'Not discussed' if none of this came up.",
+      "format": "paragraph"
+    },
+    {
+      "title": "Decisions",
+      "instruction": "List decisions that were made.",
+      "format": "list"
+    },
+    {
+      "title": "Action items",
+      "instruction": "List every agreed action with its owner and due date. Add the transcript timestamp for each.",
+      "format": "list",
+      "item_format": "| **Owner** | Action | Due | Timestamp |\n| --- | --- | --- | --- |"
+    }
+  ]
+}

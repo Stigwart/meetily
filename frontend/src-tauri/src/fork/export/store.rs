@@ -169,7 +169,7 @@ pub async fn set_exported(
     let now = now();
     sqlx::query(
         "UPDATE fork_meeting_meta SET export_status = ?, export_base_name = ?, export_index_line = ?,
-                export_error = NULL, exported_at = ?, updated_at = ?
+                export_error = NULL, exported_at = ?, updated_at = ?, layout = 2
          WHERE meeting_id = ?",
     )
     .bind(STATUS_EXPORTED)
@@ -181,6 +181,32 @@ pub async fn set_exported(
     .execute(pool)
     .await?;
     Ok(())
+}
+
+/// Points the app at the folder the recording's own files now live in.
+pub async fn set_folder_path(
+    pool: &SqlitePool,
+    meeting_id: &str,
+    folder: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE meetings SET folder_path = ? WHERE id = ?")
+        .bind(folder)
+        .bind(meeting_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Meetings that are not yet in the one-folder-per-meeting layout, oldest first.
+pub async fn ids_in_old_layout(pool: &SqlitePool) -> Result<Vec<String>, sqlx::Error> {
+    let rows: Vec<(String,)> = sqlx::query_as(
+        "SELECT m.id FROM meetings m
+         LEFT JOIN fork_meeting_meta f ON f.meeting_id = m.id
+         WHERE COALESCE(f.layout, 1) < 2 ORDER BY m.created_at",
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(|r| r.0).collect())
 }
 
 pub async fn mark_deleted(pool: &SqlitePool, meeting_id: &str) -> Result<(), sqlx::Error> {

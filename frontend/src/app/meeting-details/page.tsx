@@ -6,6 +6,7 @@ import PageContent from "./page-content";
 import { useRouter, useSearchParams } from "next/navigation";
 import Analytics from "@/lib/analytics";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event"; // FORK
 import { LoaderIcon } from "lucide-react";
 import { useConfig } from "@/contexts/ConfigContext";
 import { usePaginatedTranscripts } from "@/hooks/usePaginatedTranscripts";
@@ -67,8 +68,9 @@ function MeetingDetailsContent() {
   const setupAutoGeneration = useCallback(async () => {
     if (hasCheckedAutoGen) return; // Only check once
 
-    // Only auto-generate if navigated from recording
-    if (source !== 'recording') {
+    // FORK: the app summarises every finished meeting in the background
+    // (fork::autosummary), so this window never starts one itself.
+    if (source !== 'fork-disabled') {
       console.log('Not from recording navigation, skipping auto-generation');
       setHasCheckedAutoGen(true);
       return;
@@ -172,6 +174,26 @@ function MeetingDetailsContent() {
     // Reset auto-generation state to allow new meeting to be checked
     setHasCheckedAutoGen(false);
     setShouldAutoGenerate(false);
+  }, [meetingId]);
+
+  // FORK: a background summary started for the meeting on screen: load its
+  // state so the summary panel shows progress and then the result.
+  useEffect(() => {
+    if (!meetingId) return;
+    let cancelled = false;
+    const unlisten = listen<{ meeting_id: string }>('fork-summary-started', async event => {
+      if (event.payload.meeting_id !== meetingId) return;
+      try {
+        const response = await invoke<SummaryProcessResponse>('api_get_summary', { meetingId });
+        if (!cancelled) setSummaryResponse(response);
+      } catch (error) {
+        console.error('Could not load the background summary:', error);
+      }
+    });
+    return () => {
+      cancelled = true;
+      unlisten.then(stop => stop());
+    };
   }, [meetingId]);
 
   useEffect(() => {

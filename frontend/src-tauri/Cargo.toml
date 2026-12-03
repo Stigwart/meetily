@@ -124,6 +124,7 @@ dirs = "5.0.1"
 url = "2.5.0"
 base64 = "0.22" # FORK: OAuth PKCE (F3)
 open = { version = "5.3.3", features = ["shellexecute-on-windows"] }
+trash = "5" # FORK: deleted meetings' folders go to the Trash
 
 
 # System monitoring for resource management
