@@ -10,6 +10,15 @@ pub fn meeting_saved<R: Runtime>(app: &AppHandle<R>, meeting_id: &str) {
     service::meeting_saved(app, meeting_id);
 }
 
+/// A recording (not an import) was saved. If auto-record started it, the
+/// meeting is labelled with the call it came from before it is exported.
+pub fn recording_saved<R: Runtime>(app: &AppHandle<R>, meeting_id: &str) {
+    if let Some(call) = crate::fork::autorecord::service::take_recorded_call() {
+        service::label_auto_recorded(app, meeting_id, call.source);
+    }
+    service::meeting_saved(app, meeting_id);
+}
+
 /// A summary finished generating.
 pub fn summary_completed<R: Runtime>(app: &AppHandle<R>, meeting_id: &str) {
     service::summary_completed(app, meeting_id);

@@ -46,3 +46,19 @@ Stuart approved the Phase 1 plan without answering these two; the non-destructiv
 |---|---|---|
 | P2 | Dark mode for the new settings screens | Light only, matching the rest of the app (the app has no dark mode). |
 | P4 | Deleting a meeting in the app | Exported files are left alone; `meetings.jsonl` gets a line with `"deleted": true`. |
+
+## Phase 2 decisions (3 December 2026)
+
+| # | Decision | Answer | What it means |
+|---|---|---|---|
+| P2-1 | How "Cancel" (start countdown) and "Keep recording" (stop countdown) are offered. The app's notifications cannot show buttons on macOS. | **Menu bar only** | The countdown is shown in the menu bar and the Cancel / Keep recording actions are items in the menu-bar menu. Notifications are informational only. |
+| - | `#norecord` calendar rule (part of F2 in the spec) | Built in Phase 3 | It needs the calendar feature. |
+| P2-2 | What triggers auto-record. The spec lists Zoom, Google Meet and Slack as separate detectors; Stuart uses Zoom and Slack in Chrome, where they cannot be told apart from other microphone use without reading Chrome's tabs. | **(c) Both**: any app using the microphone starts a recording, except apps on an ignore list; Chrome's call tabs are read only to label the meeting | Works for any calling app. Dictation tools are ignored by default (list editable in Settings → Auto-record). The spec's per-app switches are replaced by the ignore list. Reading Chrome's tabs needs the macOS Automation permission; without it calls are still recorded, labelled "Google Chrome". Only Meet, Zoom and Slack tabs are read, and only while Chrome is using the microphone. |
+| P2-3 | Should a recording started by hand stop automatically when a call during it ends? | **(c) A switch**, off by default | Settings → Auto-record → "Also stop recordings I started myself when the call ends". Off: manual recordings run until stopped by hand. On: they stop after the call's usual wait and countdown; Keep recording still works. A manual recording with no call is never stopped. |
+| - | Timing sliders | Both run 0–20 seconds in 1-second steps (Stuart) | A wait under about 5 seconds can flash the stop countdown when moving from the Meet preview into the call. |
+| P2-4 | During a call the Meetnote menu-bar icon could disappear: on a notched screen macOS hides the left-most icons when the bar is full, and its own green camera indicator takes room. | **No change** (Stuart) | Fix is to hold ⌘ and drag the Meetnote icon to the right end of the menu bar. To go in `USER-GUIDE.md`. |
+| - | Muting in the call app does not mute Meetnote | Finding (Stuart, phase 2 test) | Meetnote records the microphone directly, so words spoken while muted in Meet/Zoom/Slack are still recorded and transcribed. Use Pause Recording in the menu-bar menu to keep something out. To go in `USER-GUIDE.md`. |
+| - | Google Meet "ready to join" preview screen uses the microphone | **OK to start recording there** (Stuart) | No attempt is made to wait until the call is joined. |
+| - | Muting in Meet and Zoom (in Chrome) | Finding: neither releases the microphone | Muting never stops a recording. |
+| - | Command-line tools that use the microphone (no app identifier) | Not detected | Only real apps trigger auto-record. |
+

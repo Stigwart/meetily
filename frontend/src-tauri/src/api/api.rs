@@ -993,7 +993,7 @@ pub async fn api_save_transcript<R: Runtime>(
     .await
     {
         Ok(meeting_id) => {
-            crate::fork::export::hooks::meeting_saved(&_app, &meeting_id); // FORK: F1 export
+            crate::fork::export::hooks::recording_saved(&_app, &meeting_id); // FORK: F1 export, F2 label
             log_info!(
                 "Successfully saved transcript and created meeting with id: {}",
                 meeting_id

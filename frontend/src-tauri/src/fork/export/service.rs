@@ -314,6 +314,27 @@ async fn first_export_state(pool: &SqlitePool, meeting_id: &str) -> FirstExport 
     }
 }
 
+/// Remembers that auto-record made this meeting, and from which kind of call.
+pub fn label_auto_recorded<R: Runtime>(app: &AppHandle<R>, meeting_id: &str, source: String) {
+    let app = app.clone();
+    let meeting_id = meeting_id.to_string();
+    tauri::async_runtime::spawn(async move {
+        let Some(pool) = app_pool(&app) else { return };
+        let facts = store::Facts {
+            source: Some(source),
+            auto_recorded: Some(true),
+            ..Default::default()
+        };
+        if let Err(e) = store::set_facts(&pool, &meeting_id, &facts).await {
+            log::error!(
+                "Could not label auto-recorded meeting {}: {}",
+                meeting_id,
+                e
+            );
+        }
+    });
+}
+
 /// A meeting was saved (recording finished or audio imported). It is exported
 /// when its summary completes; this timer covers "no summary" and "summary failed".
 pub fn meeting_saved<R: Runtime>(app: &AppHandle<R>, meeting_id: &str) {
