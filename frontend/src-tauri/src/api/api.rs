@@ -784,6 +784,7 @@ pub async fn api_delete_meeting<R: Runtime>(
     match MeetingsRepository::delete_meeting(pool, &meeting_id).await {
         Ok(true) => {
             log_info!("Successfully deleted meeting {}", meeting_id);
+            crate::fork::export::hooks::meeting_deleted(&_app, &meeting_id); // FORK: F1 export
             Ok(serde_json::json!({
                 "status": "success",
                 "message": "Meeting deleted successfully"
@@ -939,6 +940,7 @@ pub async fn api_save_meeting_title<R: Runtime>(
     match MeetingsRepository::update_meeting_title(pool, &meeting_id, &title).await {
         Ok(true) => {
             log_info!("Successfully saved meeting title");
+            crate::fork::export::hooks::meeting_edited(&_app, &meeting_id); // FORK: F1 export
             Ok(serde_json::json!({"message": "Meeting title saved successfully"}))
         }
         Ok(false) => {
@@ -991,6 +993,7 @@ pub async fn api_save_transcript<R: Runtime>(
     .await
     {
         Ok(meeting_id) => {
+            crate::fork::export::hooks::meeting_saved(&_app, &meeting_id); // FORK: F1 export
             log_info!(
                 "Successfully saved transcript and created meeting with id: {}",
                 meeting_id

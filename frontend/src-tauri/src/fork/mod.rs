@@ -3,7 +3,9 @@
 
 pub mod commands;
 pub mod db_backup;
+pub mod export;
 pub mod legacy_import;
+pub mod recordings;
 pub mod sqlite_snapshot;
 
 use std::path::Path;

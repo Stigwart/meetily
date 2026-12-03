@@ -459,6 +459,7 @@ async fn run_retranscription<R: Runtime>(
 
     tx.commit().await
         .map_err(|e| anyhow!("Failed to commit transaction: {}", e))?;
+    crate::fork::export::hooks::meeting_edited(&app, &meeting_id); // FORK: F1 export
 
     info!(
         "Updated {} transcripts for meeting {} in transaction",

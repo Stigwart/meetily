@@ -3,6 +3,7 @@
 // FORK: shows one-off notices from fork-only startup work (data import).
 import { useEffect } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { toast } from 'sonner';
 
 type ImportOutcome =
@@ -37,6 +38,28 @@ export default function ForkStartupNotices() {
       .catch(error => console.error('Failed to read import outcome:', error));
     return () => {
       cancelled = true;
+    };
+  }, []);
+
+  // FORK: F1 - tell the user what happened to each export.
+  useEffect(() => {
+    type ExportEvent = { meeting_id: string; status: 'exported' | 'queued' | 'failed'; message: string | null; path: string | null };
+    const unlisten = listen<ExportEvent>('fork-export', event => {
+      const { status, message, path } = event.payload;
+      if (status === 'exported') {
+        toast.success('Meeting exported', { description: path ?? undefined, id: `fork-export-${event.payload.meeting_id}` });
+      } else if (status === 'queued') {
+        toast.warning('Export folder unavailable', {
+          description: `${message ?? ''} The meeting is safe and will be exported when the folder is back.`,
+          id: 'fork-export-queued',
+          duration: 15000,
+        });
+      } else {
+        toast.error('Meeting export failed', { description: message ?? undefined, duration: 15000 });
+      }
+    });
+    return () => {
+      unlisten.then(fn => fn());
     };
   }, []);
 
