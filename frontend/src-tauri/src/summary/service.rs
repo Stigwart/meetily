@@ -612,12 +612,14 @@ impl SummaryService {
                 .await
                 {
                     Ok(true) => {
-                        // FORK: F3 - a title taken from the calendar is kept.
-                        let fork_may_rename = crate::fork::calendar::apply::ai_may_rename(&pool, &meeting_id).await;
-                        if let Some(name) =
-                            extract_meeting_name_from_markdown(&generated.final_markdown)
-                                .filter(|name| !name.is_empty() && fork_may_rename)
-                        {
+                        // FORK: F3 - a calendar title is kept; other titles keep their date prefix.
+                        let fork_ai_name = extract_meeting_name_from_markdown(&generated.final_markdown)
+                            .filter(|name| !name.is_empty());
+                        let fork_title = match fork_ai_name {
+                            Some(name) => crate::fork::calendar::apply::ai_title(&pool, &meeting_id, &name).await,
+                            None => None,
+                        };
+                        if let Some(name) = fork_title {
                             if let Err(error) =
                                 MeetingsRepository::update_meeting_name(&pool, &meeting_id, &name)
                                     .await

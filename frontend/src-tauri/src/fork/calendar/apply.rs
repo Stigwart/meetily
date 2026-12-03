@@ -129,7 +129,10 @@ pub async fn automatic(
                 meet_code,
                 applied_title: None,
             },
-            Some(event.title.clone()),
+            Some(matching::titled(
+                facts.recording.start.with_timezone(&Local),
+                &event.title,
+            )),
         ),
         None => (
             Row {
@@ -185,7 +188,8 @@ pub async fn manual(
         row,
         &facts.title,
         existing.applied_title,
-        retitle.then(|| event.title.clone()),
+        retitle
+            .then(|| matching::titled(facts.recording.start.with_timezone(&Local), &event.title)),
     )
     .await
 }
@@ -255,6 +259,34 @@ pub async fn ai_may_rename(pool: &SqlitePool, meeting_id: &str) -> bool {
     }
 }
 
+/// The title the AI summary may give the meeting, or `None` to keep the
+/// current one. Upstream renames after every summary; here a calendar title
+/// is kept, and any other recording keeps its "ddmmyy hh:mm" prefix.
+pub async fn ai_title(pool: &SqlitePool, meeting_id: &str, ai_name: &str) -> Option<String> {
+    let Ok(Some(mut row)) = store::get(pool, meeting_id).await else {
+        // Not a recording this feature has seen (imports, older meetings).
+        return Some(ai_name.to_string());
+    };
+    if !ai_may_rename(pool, meeting_id).await {
+        return None;
+    }
+    let facts = facts(pool, meeting_id, None).await.ok()??;
+    let title = matching::titled(
+        facts.recording.start.with_timezone(&Local),
+        matching::without_prefix(ai_name),
+    );
+    // Ours to replace if a calendar match turns up later.
+    row.applied_title = Some(title.clone());
+    if let Err(e) = store::save(pool, meeting_id, &row).await {
+        log::warn!(
+            "Could not remember the title of meeting {}: {}",
+            meeting_id,
+            e
+        );
+    }
+    Some(title)
+}
+
 /// Text given to the AI summary so it knows who was there and what the
 /// meeting was for (decision D6).
 pub fn summary_context(event: &Event) -> String {
@@ -308,6 +340,12 @@ mod tests {
         }
     }
 
+    /// "ddmmyy hh:mm name" for a recording that started at 14:00 UTC on 3 Dec 2026.
+    fn dated(name: &str) -> String {
+        let start: DateTime<Utc> = "2026-12-03T14:00:00Z".parse().unwrap();
+        matching::titled(start.with_timezone(&Local), name)
+    }
+
     async fn title(pool: &SqlitePool, id: &str) -> String {
         sqlx::query_as::<_, (String,)>("SELECT title FROM meetings WHERE id = ?")
             .bind(id)
@@ -358,10 +396,10 @@ mod tests {
             outcome,
             Outcome {
                 status: STATUS_MATCHED.into(),
-                new_title: Some("Weekly sync".into())
+                new_title: Some(dated("Weekly sync"))
             }
         );
-        assert_eq!(title(&pool, "m1").await, "Weekly sync");
+        assert_eq!(title(&pool, "m1").await, dated("Weekly sync"));
         let row = store::get(&pool, "m1").await.unwrap().unwrap();
         assert_eq!(row.matched_by.as_deref(), Some("call_link"));
         assert_eq!(
@@ -372,6 +410,7 @@ mod tests {
             !ai_may_rename(&pool, "m1").await,
             "the calendar title is kept when a summary is generated"
         );
+        assert_eq!(ai_title(&pool, "m1", "AI name").await, None);
     }
 
     #[tokio::test]
@@ -418,14 +457,13 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(outcome.status, STATUS_NONE);
-        let new_title = outcome.new_title.unwrap();
-        assert!(new_title.starts_with("Slack huddle "), "{}", new_title);
+        assert_eq!(outcome.new_title, Some(dated("Recording")));
         assert!(
             ai_may_rename(&pool, "m1").await,
             "a made-up title may still be improved by the summary"
         );
 
-        // A manual recording with no match keeps its title.
+        // A manual recording with no match gets the same kind of title.
         meeting(&pool, "m2", "Meeting 03_12_26_14_00_00").await;
         let outcome = automatic(&pool, "m2", &[], true, None)
             .await
@@ -435,8 +473,23 @@ mod tests {
             outcome,
             Outcome {
                 status: STATUS_NONE.into(),
-                new_title: None
+                new_title: Some(dated("Recording"))
             }
+        );
+
+        // The summary may improve the name but the date stays in front.
+        assert_eq!(
+            ai_title(&pool, "m2", "Roadmap planning").await,
+            Some(dated("Roadmap planning"))
+        );
+        assert_eq!(
+            ai_title(&pool, "m2", &dated("Roadmap planning")).await,
+            Some(dated("Roadmap planning"))
+        );
+        // A meeting this feature has never seen keeps upstream behaviour.
+        assert_eq!(
+            ai_title(&pool, "unknown", "Roadmap").await.as_deref(),
+            Some("Roadmap")
         );
     }
 
@@ -459,7 +512,7 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(first.status, STATUS_PENDING);
-        assert!(first.new_title.unwrap().starts_with("Google Meet call "));
+        assert_eq!(first.new_title, Some(dated("Recording")));
         assert_eq!(store::pending_ids(&pool).await.unwrap(), vec!["m1"]);
 
         // Later the calendar is reachable; the remembered Meet code finds the event.
@@ -480,7 +533,7 @@ mod tests {
             second,
             Outcome {
                 status: STATUS_MATCHED.into(),
-                new_title: Some("Design review".into())
+                new_title: Some(dated("Design review"))
             }
         );
         assert_eq!(
@@ -506,8 +559,8 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(
-            picked.new_title.as_deref(),
-            Some("Budget review"),
+            picked.new_title,
+            Some(dated("Budget review")),
             "our own title may be replaced"
         );
         assert_eq!(
@@ -523,7 +576,7 @@ mod tests {
         clear(&pool, "m1").await.unwrap();
         assert_eq!(
             title(&pool, "m1").await,
-            "Budget review",
+            dated("Budget review"),
             "clearing leaves the title alone"
         );
         let again = automatic(&pool, "m1", &events, true, None)

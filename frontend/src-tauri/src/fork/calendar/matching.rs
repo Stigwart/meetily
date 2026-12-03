@@ -125,18 +125,38 @@ pub fn find<'a>(events: &'a [Event], recording: &Recording) -> Option<(&'a Event
     best(candidates, recording).map(|event| (event, MatchedBy::Overlap))
 }
 
-/// Title for an auto-recorded call with no calendar match, e.g.
-/// "Slack huddle 14:05". `None` for manual recordings and imports, which keep
-/// the app's own title.
-pub fn default_title(source: &str, start: DateTime<Local>) -> Option<String> {
-    let what = match source {
-        "zoom" => "Zoom call",
-        "google-meet" => "Google Meet call",
-        "slack-huddle" | "slack" => "Slack huddle",
-        "other-call" => "Call",
-        _ => return None,
+/// Every recording is titled "ddmmyy hh:mm Name" (decision P3-5), using the
+/// local time the recording started.
+pub fn titled(start: DateTime<Local>, name: &str) -> String {
+    format!("{} {}", start.format("%d%m%y %H:%M"), name.trim())
+}
+
+/// Removes the "ddmmyy hh:mm " prefix, if the title has one.
+pub fn without_prefix(title: &str) -> &str {
+    let bytes = title.as_bytes();
+    let shape = |i: usize, c: u8| match i {
+        0..=5 | 7 | 8 | 10 | 11 => c.is_ascii_digit(),
+        6 | 12 => c == b' ',
+        9 => c == b':',
+        _ => true,
     };
-    Some(format!("{} {}", what, start.format("%H:%M")))
+    if bytes.len() > 13 && bytes[..13].iter().enumerate().all(|(i, c)| shape(i, *c)) {
+        &title[13..]
+    } else {
+        title
+    }
+}
+
+/// Name used when no calendar event gives one.
+pub const DEFAULT_NAME: &str = "Recording";
+
+/// Title for a recording with no calendar match: "031226 14:05 Recording".
+/// `None` for imported files, which keep their own title.
+pub fn default_title(source: &str, start: DateTime<Local>) -> Option<String> {
+    if source == "import" {
+        return None;
+    }
+    Some(titled(start, DEFAULT_NAME))
 }
 
 #[cfg(test)]
@@ -312,25 +332,39 @@ mod tests {
     }
 
     #[test]
-    fn unmatched_calls_get_a_default_title() {
+    fn titles_carry_the_date_and_time_first() {
         let start = Local.with_ymd_and_hms(2026, 12, 3, 14, 5, 0).unwrap();
-        assert_eq!(
-            default_title("slack-huddle", start).as_deref(),
-            Some("Slack huddle 14:05")
-        );
-        assert_eq!(
-            default_title("zoom", start).as_deref(),
-            Some("Zoom call 14:05")
-        );
-        assert_eq!(
-            default_title("google-meet", start).as_deref(),
-            Some("Google Meet call 14:05")
-        );
-        assert_eq!(
-            default_title("other-call", start).as_deref(),
-            Some("Call 14:05")
-        );
-        assert_eq!(default_title("manual", start), None);
+        assert_eq!(titled(start, " Weekly sync "), "031226 14:05 Weekly sync");
+        for source in [
+            "slack-huddle",
+            "zoom",
+            "google-meet",
+            "other-call",
+            "manual",
+        ] {
+            assert_eq!(
+                default_title(source, start).as_deref(),
+                Some("031226 14:05 Recording"),
+                "{}",
+                source
+            );
+        }
         assert_eq!(default_title("import", start), None);
+    }
+
+    #[test]
+    fn the_date_prefix_can_be_taken_off_again() {
+        assert_eq!(without_prefix("031226 14:05 Weekly sync"), "Weekly sync");
+        assert_eq!(without_prefix("031226 14:05 Recording"), "Recording");
+        for other in [
+            "Weekly sync",
+            "031226 1405 Weekly sync",
+            "2026-12-03 14:05 x",
+            "031226 14:05 ",
+            "031226 14:05",
+            "",
+        ] {
+            assert_eq!(without_prefix(other), other);
+        }
     }
 }
