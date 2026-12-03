@@ -3,6 +3,7 @@
 //! audio lines are "Them" (`system`). The saved audio keeps the two apart as
 //! the left and right channels (decision P6-3).
 
+pub mod cancel;
 pub mod commands;
 pub mod echo;
 pub mod live;

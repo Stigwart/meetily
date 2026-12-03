@@ -5,6 +5,7 @@
 use anyhow::{anyhow, Result};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
+use super::cancel::Canceller;
 use super::live::{self, deinterleave};
 use super::{store, EVENT_CHANGED, MIC, SYSTEM};
 use crate::audio::audio_processing::resample_audio;
@@ -100,8 +101,10 @@ pub async fn segments(
         return Ok((upstream, None));
     };
     tokio::task::spawn_blocking(move || {
+        // P6-4: take the speakers' sound out of the microphone side first.
+        let mic = Canceller::clean_all(WHISPER_RATE, &channels.mic, &channels.system);
         let mut all = split_long(
-            get_speech_chunks(&channels.mic, redemption_time_ms)
+            get_speech_chunks(&mic, redemption_time_ms)
                 .map_err(|e| anyhow!("VAD failed on the microphone channel: {}", e))?,
         );
         let mic_count = all.len();

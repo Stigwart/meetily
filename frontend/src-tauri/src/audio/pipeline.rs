@@ -993,6 +993,9 @@ pub struct AudioPipeline {
     // transcribed separately, and the recording gets left = microphone,
     // right = system audio instead of the mix.
     fork_system_vad: Option<ContinuousVadProcessor>,
+    // FORK: P6-4 - takes the speakers' sound out of the microphone before
+    // it is transcribed (the recording keeps the microphone as it was).
+    fork_canceller: Option<crate::fork::speakers::cancel::Canceller>,
 }
 
 impl AudioPipeline {
@@ -1062,6 +1065,10 @@ impl AudioPipeline {
         } else {
             None
         };
+        // FORK: P6-4
+        let fork_canceller = fork_system_vad
+            .as_ref()
+            .and_then(|_| crate::fork::speakers::cancel::Canceller::new(sample_rate));
 
         Ok(Self {
             receiver,
@@ -1077,6 +1084,7 @@ impl AudioPipeline {
             mixer,
             recording_sender_for_mixed: None,  // Will be set by manager
             fork_system_vad,
+            fork_canceller,
         })
     }
 
@@ -1169,7 +1177,12 @@ impl AudioPipeline {
     // own speech detection, and the recording keeps the sides apart
     // (left = microphone, right = system audio).
     fn fork_emit_split_window(&mut self, mic_window: &[f32], sys_window: &[f32], timestamp: f64) {
-        match self.vad_processor.process_audio(mic_window) {
+        // FORK: P6-4 - echo cancellation, for transcription only.
+        let fork_cleaned = self
+            .fork_canceller
+            .as_mut()
+            .map(|canceller| canceller.process(mic_window, sys_window));
+        match self.vad_processor.process_audio(fork_cleaned.as_deref().unwrap_or(mic_window)) {
             Ok(segments) => self.fork_dispatch_segments(segments, DeviceType::Microphone),
             Err(error) => self.log_stats.record_vad_failure(VadOperation::Process, &error),
         }
