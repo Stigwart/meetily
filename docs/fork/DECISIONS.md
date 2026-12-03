@@ -34,3 +34,15 @@ Decisions made by Stuart Davis for this fork. See `SPEC.md` section 4 for the op
 | 3 Dec 2026 | In-app updater pointed at upstream's releases and signing key. | Disabled in Phase 0 (plugin not loaded, no update checks). Re-enabled with the fork's own key and release feed in Phase 7. |
 | 3 Dec 2026 | Upstream's `pnpm lint` is not set up (ESLint is not installed and `next lint` asks to be configured), and the frontend tests need `bun`, which is not installed. | Open: decide whether to add ESLint and bun as dev tools. Until then the frontend gate is the TypeScript typecheck and a production build. |
 | 3 Dec 2026 | Upstream test `audio::incremental_saver::tests::test_checkpoint_creation` fails unless `ffmpeg` is on the PATH. | Not a fork regression. Passes when the bundled FFmpeg is put on the PATH. |
+| 3 Dec 2026 | Phase 0 bug: the recordings-folder "Change…" setting was saved but the recorder still used the default folder (upstream never read the setting). | Fixed in Phase 1 (`fork/recordings.rs`). |
+| 3 Dec 2026 | In dev mode, recordings were saved without an audio file because FFmpeg was not found next to the dev binary. | `scripts/fork/dev.sh` now links the bundled FFmpeg into place. Packaged builds already bundle it. |
+| 3 Dec 2026 | N5: upstream fell back to downloading FFmpeg from a third-party website at run time if the bundled copy was missing, ran it, and added `~/.local/bin` to the shell profiles. | **Stuart: remove the silent download; instead tell the user the library is missing and offer a "Download again" button.** The automatic download and the `ffmpeg-sidecar` dependency are gone. A missing FFmpeg shows a notice at launch and when audio could not be saved. The button downloads from the same address the build bundles FFmpeg from (upstream's GitHub releases), accepts the file only if its SHA-256 equals the bundled copy's (recorded at build time), and stores it in the app data folder (`bin/ffmpeg`). No shell profiles are touched. Could be moved to the fork's own releases in Phase 7. |
+
+## Phase 1 defaults awaiting confirmation
+
+Stuart approved the Phase 1 plan without answering these two; the non-destructive option was built and can be changed.
+
+| # | Question | Built as |
+|---|---|---|
+| P2 | Dark mode for the new settings screens | Light only, matching the rest of the app (the app has no dark mode). |
+| P4 | Deleting a meeting in the app | Exported files are left alone; `meetings.jsonl` gets a line with `"deleted": true`. |

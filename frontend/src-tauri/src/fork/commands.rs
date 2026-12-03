@@ -11,3 +11,15 @@ pub fn fork_import_outcome() -> Option<ImportOutcome> {
         Some(outcome) => Some(outcome.clone()),
     }
 }
+
+/// Whether the audio converter (FFmpeg) the app needs for saving audio is present.
+#[tauri::command]
+pub fn fork_ffmpeg_available() -> bool {
+    crate::audio::ffmpeg::find_ffmpeg_path().is_some()
+}
+
+/// User-started repair: download the exact FFmpeg this build shipped with.
+#[tauri::command]
+pub async fn fork_ffmpeg_redownload() -> Result<(), String> {
+    super::ffmpeg_repair::redownload().await.map(|_| ())
+}

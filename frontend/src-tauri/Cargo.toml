@@ -143,7 +143,10 @@ ringbuf = "0.4.8"
 tempfile = "3.3.0"
 whatlang = "0.16.4"
 
-ffmpeg-sidecar = { git = "https://github.com/nathanbabcock/ffmpeg-sidecar", branch = "main" }
+# FORK (N5): ffmpeg-sidecar removed. The user-started, checksum-verified repair download
+# (fork/ffmpeg_repair.rs) uses zip and sha2, already used by the build script.
+zip = "2.2"
+sha2 = "0.10"
 
 sqlx = { version = "0.8", features = [ "runtime-tokio", "sqlite", "chrono"] }
 

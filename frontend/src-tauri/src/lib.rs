@@ -600,7 +600,10 @@ pub fn run() {
             // FORK: one-time import from the official app and pre-migration backup.
             // Must run before anything reads the data folder or opens the database.
             match _app.path().app_data_dir() {
-                Ok(dir) => tauri::async_runtime::block_on(fork::prepare_data_dir(&dir)),
+                Ok(dir) => {
+                    fork::ffmpeg_repair::init(&dir);
+                    tauri::async_runtime::block_on(fork::prepare_data_dir(&dir))
+                }
                 Err(e) => log::error!("Could not resolve the app data folder: {}", e),
             }
 
@@ -713,6 +716,11 @@ pub fn run() {
             })
             .expect("Failed to initialize database");
 
+            // FORK: make the chosen recordings folder take effect, and start the
+            // export queue (F1). Neither can fail startup.
+            tauri::async_runtime::block_on(fork::recordings::init(&_app.handle()));
+            fork::export::service::start(&_app.handle());
+
             // Initialize bundled templates directory for dynamic template discovery
             log::info!("Initializing bundled templates directory...");
             if let Ok(resource_path) = _app.handle().path().resource_dir() {
@@ -746,6 +754,14 @@ pub fn run() {
             save_transcript,
             doodle::doodle_sync,
             fork::commands::fork_import_outcome, // FORK
+            fork::commands::fork_ffmpeg_available, // FORK
+            fork::commands::fork_ffmpeg_redownload, // FORK
+            fork::export::commands::fork_export_get_settings, // FORK
+            fork::export::commands::fork_export_set_settings, // FORK
+            fork::export::commands::fork_export_pick_folder, // FORK
+            fork::export::commands::fork_export_open_folder, // FORK
+            fork::export::commands::fork_export_status, // FORK
+            fork::export::commands::fork_export_backfill, // FORK
             analytics::commands::init_analytics,
             analytics::commands::disable_analytics,
             analytics::commands::track_event,

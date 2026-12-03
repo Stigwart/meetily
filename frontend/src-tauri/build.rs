@@ -19,6 +19,7 @@ fn main() {
 
     // Download and bundle FFmpeg binary at build-time to eliminate runtime download delays
     ffmpeg::ensure_ffmpeg_binary();
+    ffmpeg::fork_embed_ffmpeg_identity(); // FORK
     onnxruntime::ensure_onnxruntime_runtime();
 
     tauri_build::build()

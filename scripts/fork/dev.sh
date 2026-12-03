@@ -17,6 +17,18 @@ if [[ ! -x "$HELPER" || "${REBUILD_HELPER:-0}" == "1" ]]; then
   cp "$ROOT/target/release/llama-helper" "$HELPER"
 fi
 
+# Upstream only finds the bundled FFmpeg next to the app binary, which is true
+# inside a built .app but not in dev mode. Without this, recordings finish with
+# no audio file.
+# Set MEETNOTE_DEV_NO_FFMPEG=1 to test the "audio converter missing" notice.
+FFMPEG="$ROOT/frontend/src-tauri/binaries/ffmpeg-$TRIPLE"
+if [[ -n "${MEETNOTE_DEV_NO_FFMPEG:-}" ]]; then
+  rm -f "$ROOT/target/debug/ffmpeg"
+elif [[ -x "$FFMPEG" ]]; then
+  mkdir -p "$ROOT/target/debug"
+  ln -sf "$FFMPEG" "$ROOT/target/debug/ffmpeg"
+fi
+
 cd "$ROOT/frontend"
 [[ -d node_modules ]] || pnpm install --frozen-lockfile
 exec pnpm tauri:dev
