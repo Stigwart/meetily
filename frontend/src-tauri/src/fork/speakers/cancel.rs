@@ -3,8 +3,14 @@
 //! signal the speakers played, so it can be subtracted from the microphone
 //! signal before transcription. Uses the WebRTC canceller (AEC3) via `sonora`.
 
-use sonora::config::EchoCanceller;
+use sonora::config::{EchoCanceller, EchoCanceller3Config};
 use sonora::{AudioProcessing, Config, StreamConfig};
+
+/// How much more leftover echo the suppressor tolerates than WebRTC's default
+/// before it starts cutting into the microphone signal. Chosen on two real
+/// recordings of talking over laptop speakers: at 1 the user's sentences were
+/// lost, at 16 and above the speakers' words came back.
+const GENTLER: f32 = 6.0;
 
 /// Removes the system audio from the microphone signal, 10 ms at a time.
 pub struct Canceller {
@@ -24,11 +30,26 @@ impl Canceller {
         }
         let stream = StreamConfig::new(sample_rate as _, 1);
         let frame = stream.num_frames();
+        // The stock settings also thin out the user's own voice while they talk
+        // over the speakers; the transcriber then drops their words. Asking
+        // the second, "suppressor" stage to act only when the leftover echo is
+        // clearly louder than the user keeps their voice whole.
+        let mut tuning = EchoCanceller3Config::default();
+        for stage in [
+            &mut tuning.suppressor.normal_tuning,
+            &mut tuning.suppressor.nearend_tuning,
+        ] {
+            for mask in [&mut stage.mask_lf, &mut stage.mask_hf] {
+                mask.enr_transparent *= GENTLER;
+                mask.enr_suppress *= GENTLER;
+            }
+        }
         let processor = AudioProcessing::builder()
             .config(Config {
                 echo_canceller: Some(EchoCanceller::default()),
                 ..Default::default()
             })
+            .echo_canceller3_config(tuning)
             .capture_config(stream)
             .render_config(stream)
             .build();
