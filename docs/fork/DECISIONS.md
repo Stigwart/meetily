@@ -106,3 +106,10 @@ Stuart: after every meeting the transcript and the right summary are created in 
 | S6 | Auto-summary for very short recordings | **(a) Skip under 1 minute** | |
 | - | Consequences | | The "separate folders per file type" and "export audio" options and the recordings-folder setting (N2) are removed; audio always lives in `raw/`. Audio retention (D9) must be re-decided in Phase 5 because there is now one copy of the audio. |
 
+## Phase 5 decisions (search and audio clean-up)
+
+| # | Decision | Answer | What it means |
+|---|---|---|---|
+| P5-1 | Audio clean-up default (replaces D9) | **(b) Delete after 30 days** | There is now one copy of the audio (in the meeting's `raw/` folder), so this removes the only copy. Nothing is removed until Stuart has seen the space preview in Settings and started the clean-up. "Never" is available. |
+| P5-2 | Where removed audio goes | **(a) The Trash** | Recoverable until the Trash is emptied; space is freed then. |
+| P5-3 | Search shortcut and placement | **(a) Cmd+K opens a search panel** | The sidebar search box opens the same panel. Cmd+F is left free. |
