@@ -36,7 +36,7 @@ Decisions made by Stuart Davis for this fork. See `SPEC.md` section 4 for the op
 | 3 Dec 2026 | Upstream test `audio::incremental_saver::tests::test_checkpoint_creation` fails unless `ffmpeg` is on the PATH. | Not a fork regression. Passes when the bundled FFmpeg is put on the PATH. |
 | 3 Dec 2026 | Phase 0 bug: the recordings-folder "Change…" setting was saved but the recorder still used the default folder (upstream never read the setting). | Fixed in Phase 1 (`fork/recordings.rs`). |
 | 3 Dec 2026 | In dev mode, recordings were saved without an audio file because FFmpeg was not found next to the dev binary. | `scripts/fork/dev.sh` now links the bundled FFmpeg into place. Packaged builds already bundle it. |
-| 3 Dec 2026 | Upstream falls back to downloading FFmpeg from a third-party website at run time if the bundled copy is missing. | Open: decision for Stuart (remove the download fallback or keep it). |
+| 3 Dec 2026 | N5: upstream fell back to downloading FFmpeg from a third-party website at run time if the bundled copy was missing, ran it, and added `~/.local/bin` to the shell profiles. | **Stuart: (a) remove it.** The download code and the `ffmpeg-sidecar` dependency are gone. If FFmpeg is missing the user now gets a notification saying the audio was not saved (upstream only logged it). The build still downloads FFmpeg once from upstream's GitHub releases to bundle it. |
 
 ## Phase 1 defaults awaiting confirmation
 

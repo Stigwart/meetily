@@ -41,6 +41,16 @@ export default function ForkStartupNotices() {
     };
   }, []);
 
+  // FORK: problems upstream only wrote to the log (e.g. audio not saved).
+  useEffect(() => {
+    const unlisten = listen<{ title: string; message: string }>('fork-notice', event => {
+      toast.error(event.payload.title, { description: event.payload.message, duration: 30000 });
+    });
+    return () => {
+      unlisten.then(fn => fn());
+    };
+  }, []);
+
   // FORK: F1 - tell the user what happened to each export.
   useEffect(() => {
     type ExportEvent = { meeting_id: string; status: 'exported' | 'queued' | 'failed'; message: string | null; path: string | null };

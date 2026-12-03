@@ -406,6 +406,7 @@ impl RecordingManager {
             }
             Err(e) => {
                 error!("Failed to save recording: {}", e);
+                crate::fork::notices::audio_not_saved(app, &e.to_string()); // FORK: tell the user
                 // Don't fail the stop operation if saving fails
             }
         }
@@ -449,6 +450,7 @@ impl RecordingManager {
             }
             Err(e) => {
                 error!("Failed to save recording: {}", e);
+                crate::fork::notices::audio_not_saved(app, &e.to_string()); // FORK: tell the user
                 // Don't fail the stop operation if saving fails
             }
         }
