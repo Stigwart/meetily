@@ -53,4 +53,8 @@ Stuart approved the Phase 1 plan without answering these two; the non-destructiv
 |---|---|---|---|
 | P2-1 | How "Cancel" (start countdown) and "Keep recording" (stop countdown) are offered. The app's notifications cannot show buttons on macOS. | **Menu bar only** | The countdown is shown in the menu bar and the Cancel / Keep recording actions are items in the menu-bar menu. Notifications are informational only. |
 | - | `#norecord` calendar rule (part of F2 in the spec) | Built in Phase 3 | It needs the calendar feature. |
+| P2-2 | What triggers auto-record. The spec lists Zoom, Google Meet and Slack as separate detectors; Stuart uses Zoom and Slack in Chrome, where they cannot be told apart from other microphone use without reading Chrome's tabs. | **(c) Both**: any app using the microphone starts a recording, except apps on an ignore list; Chrome's call tabs are read only to label the meeting | Works for any calling app. Dictation tools are ignored by default (list editable in Settings → Auto-record). The spec's per-app switches are replaced by the ignore list. Reading Chrome's tabs needs the macOS Automation permission; without it calls are still recorded, labelled "Google Chrome". Only Meet, Zoom and Slack tabs are read, and only while Chrome is using the microphone. |
+| - | Google Meet "ready to join" preview screen uses the microphone | **OK to start recording there** (Stuart) | No attempt is made to wait until the call is joined. |
+| - | Muting in Meet and Zoom (in Chrome) | Finding: neither releases the microphone | Muting never stops a recording. |
+| - | Command-line tools that use the microphone (no app identifier) | Not detected | Only real apps trigger auto-record. |
 

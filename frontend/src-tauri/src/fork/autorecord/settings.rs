@@ -16,9 +16,9 @@ pub const MAX_STOP_GRACE: u32 = 120;
 pub struct AutoRecordSettings {
     /// Master switch. Off by default.
     pub enabled: bool,
-    pub zoom: bool,
-    pub google_meet: bool,
-    pub slack: bool,
+    /// Bundle IDs of apps whose microphone use is not a call (dictation
+    /// tools...). An entry also covers the app's helper processes.
+    pub ignored_apps: Vec<String>,
     /// Seconds between detecting a call and starting to record (0-10).
     pub start_countdown_secs: u32,
     /// Seconds the call app must have stopped using the microphone before
@@ -33,9 +33,7 @@ impl Default for AutoRecordSettings {
     fn default() -> Self {
         Self {
             enabled: false,
-            zoom: true,
-            google_meet: true,
-            slack: true,
+            ignored_apps: super::rules::default_ignored_apps(),
             start_countdown_secs: 5,
             stop_grace_secs: 20,
             show_window_on_start: false,
@@ -49,6 +47,13 @@ impl AutoRecordSettings {
     pub fn clamped(mut self) -> Self {
         self.start_countdown_secs = self.start_countdown_secs.min(MAX_START_COUNTDOWN);
         self.stop_grace_secs = self.stop_grace_secs.clamp(MIN_STOP_GRACE, MAX_STOP_GRACE);
+        self.ignored_apps = self
+            .ignored_apps
+            .iter()
+            .map(|entry| entry.trim().to_string())
+            .filter(|entry| !entry.is_empty())
+            .collect();
+        self.ignored_apps.dedup();
         self
     }
 }
@@ -83,7 +88,8 @@ mod tests {
     fn defaults_match_the_spec() {
         let s = AutoRecordSettings::default();
         assert!(!s.enabled, "master switch is off by default");
-        assert!(s.zoom && s.google_meet && s.slack);
+        assert!(s.ignored_apps.iter().any(|a| a == "com.apple.CoreSpeech"));
+        assert!(s.ignored_apps.iter().any(|a| a == "com.pais.handy"));
         assert_eq!((s.start_countdown_secs, s.stop_grace_secs), (5, 20));
         assert!(!s.show_window_on_start && !s.compliance_reminder);
     }
@@ -97,6 +103,16 @@ mod tests {
         let s = s.clamped();
         assert!(s.enabled);
         assert_eq!((s.start_countdown_secs, s.stop_grace_secs), (10, 10));
+        assert!(
+            !s.ignored_apps.is_empty(),
+            "a missing ignore list falls back to the defaults"
+        );
+        let cleaned = AutoRecordSettings {
+            ignored_apps: vec![" a.b ".into(), "".into(), "a.b".into()],
+            ..Default::default()
+        }
+        .clamped();
+        assert_eq!(cleaned.ignored_apps, vec!["a.b"]);
         assert_eq!(
             AutoRecordSettings {
                 stop_grace_secs: 500,

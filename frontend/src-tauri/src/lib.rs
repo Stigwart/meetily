@@ -720,6 +720,7 @@ pub fn run() {
             // export queue (F1). Neither can fail startup.
             tauri::async_runtime::block_on(fork::recordings::init(&_app.handle()));
             fork::export::service::start(&_app.handle());
+            fork::autorecord::service::start(&_app.handle()); // FORK: F2
 
             // Initialize bundled templates directory for dynamic template discovery
             log::info!("Initializing bundled templates directory...");
@@ -762,6 +763,15 @@ pub fn run() {
             fork::export::commands::fork_export_open_folder, // FORK
             fork::export::commands::fork_export_status, // FORK
             fork::export::commands::fork_export_backfill, // FORK
+            fork::autorecord::commands::fork_autorecord_get_settings, // FORK
+            fork::autorecord::commands::fork_autorecord_set_settings, // FORK
+            fork::autorecord::commands::fork_autorecord_default_ignored_apps, // FORK
+            fork::autorecord::commands::fork_autorecord_status, // FORK
+            fork::autorecord::commands::fork_autorecord_cancel, // FORK
+            fork::autorecord::commands::fork_autorecord_keep, // FORK
+            fork::autorecord::commands::fork_autorecord_permissions, // FORK
+            fork::autorecord::commands::fork_autorecord_mic_apps, // FORK
+            fork::autorecord::commands::fork_autorecord_open_permission, // FORK
             analytics::commands::init_analytics,
             analytics::commands::disable_analytics,
             analytics::commands::track_event,

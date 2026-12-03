@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use serde::Serialize;
 
-use super::rules::{Call, CallApp};
+use super::rules::Call;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Config {
@@ -41,8 +41,9 @@ pub struct Tick {
     pub now: Duration,
     /// The supported call in progress, if any (see `rules::detect`).
     pub call: Option<Call>,
-    /// Call apps that are currently running at all (even if silent).
-    pub running_apps: Vec<CallApp>,
+    /// App keys of apps still connected to the audio system (even if
+    /// silent). An app missing from here has quit.
+    pub running_apps: Vec<String>,
     /// Whether the app is recording (started by anyone).
     pub recording: bool,
 }
@@ -61,29 +62,29 @@ pub enum Action {
 pub enum Status {
     Watching,
     StartingIn {
-        app: CallApp,
+        app: String,
         seconds: u64,
     },
     Starting {
-        app: CallApp,
+        app: String,
     },
     RecordingAuto {
-        app: CallApp,
+        app: String,
     },
     /// "Keep recording" was chosen; recording continues until the call is
     /// seen again and ends again, or until stopped by hand.
     RecordingKept {
-        app: CallApp,
+        app: String,
     },
     StoppingIn {
-        app: CallApp,
+        app: String,
         seconds: u64,
     },
     Stopping,
     RecordingManual,
     /// This call is not being recorded (cancelled, or stopped by hand).
     Skipping {
-        app: CallApp,
+        app: String,
     },
 }
 
@@ -114,7 +115,8 @@ enum State {
     },
     Manual,
     Skipping {
-        app: CallApp,
+        app: String,
+        label: String,
         absent_since: Option<Duration>,
     },
 }
@@ -146,12 +148,23 @@ impl Machine {
         }
     }
 
+    /// Keeps the call being recorded, but takes the newly seen one if it is the
+    /// same app and carries a specific label (Google Meet, Zoom, Slack).
+    fn better(current: Call, seen: &Call) -> Call {
+        if seen.app_key == current.app_key && seen.is_specific() {
+            seen.clone()
+        } else {
+            current
+        }
+    }
+
     /// After a recording has ended: do not start again for a call that is
     /// still going on.
     fn after_recording(tick: &Tick) -> State {
         match &tick.call {
             Some(call) => State::Skipping {
-                app: call.app,
+                app: call.app_key.clone(),
+                label: call.label.clone(),
                 absent_since: None,
             },
             None => State::Watching,
@@ -192,6 +205,11 @@ impl Machine {
                 } else if tick.call.is_none() {
                     State::Watching
                 } else if now >= deadline {
+                    let call = tick
+                        .call
+                        .clone()
+                        .map(|seen| Self::better(call.clone(), &seen))
+                        .unwrap_or(call);
                     actions.push(Action::Start(call.clone()));
                     State::Starting { call, since: now }
                 } else {
@@ -208,7 +226,8 @@ impl Machine {
                 } else if now.saturating_sub(since) >= config.start_timeout {
                     actions.push(Action::StartFailed(call.clone()));
                     State::Skipping {
-                        app: call.app,
+                        app: call.app_key.clone(),
+                        label: call.label.clone(),
                         absent_since: None,
                     }
                 } else {
@@ -218,14 +237,18 @@ impl Machine {
             State::Recording { call, quiet_since } => {
                 if !tick.recording {
                     Self::after_recording(tick)
-                } else if tick.call.is_some() {
+                } else if let Some(seen) = &tick.call {
+                    // Adopt a better label once it is known (for example when
+                    // Chrome's tabs become readable after the call started).
+                    let call = Self::better(call, seen);
+                    self.recorded_call = Some(call.clone());
                     State::Recording {
                         call,
                         quiet_since: None,
                     }
                 } else {
                     let quiet_since = quiet_since.unwrap_or(now);
-                    let app_quit = !tick.running_apps.contains(&call.app);
+                    let app_quit = !tick.running_apps.contains(&call.app_key);
                     if app_quit || now.saturating_sub(quiet_since) >= config.stop_grace {
                         if config.stop_countdown.is_zero() {
                             actions.push(Action::Stop);
@@ -286,14 +309,19 @@ impl Machine {
                     Self::after_recording(tick)
                 }
             }
-            State::Skipping { app, absent_since } => {
+            State::Skipping {
+                app,
+                label,
+                absent_since,
+            } => {
                 if tick.recording {
                     self.recorded_call = None;
                     State::Manual
                 } else {
                     match &tick.call {
-                        Some(call) if call.app == app => State::Skipping {
+                        Some(call) if call.app_key == app => State::Skipping {
                             app,
+                            label,
                             absent_since: None,
                         },
                         // A different app's call is a new call.
@@ -309,6 +337,7 @@ impl Machine {
                             } else {
                                 State::Skipping {
                                     app,
+                                    label,
                                     absent_since: Some(absent_since),
                                 }
                             }
@@ -326,7 +355,8 @@ impl Machine {
     pub fn cancel_start(&mut self) -> bool {
         if let State::Countdown { call, .. } = &self.state {
             self.state = State::Skipping {
-                app: call.app,
+                app: call.app_key.clone(),
+                label: call.label.clone(),
                 absent_since: None,
             };
             true
@@ -349,25 +379,32 @@ impl Machine {
     /// running recording is left alone and treated as a manual one.
     pub fn reset(&mut self) {
         self.state = State::Watching;
+        self.recorded_call = None;
     }
 
     pub fn status(&self, now: Duration) -> Status {
         match &self.state {
             State::Watching => Status::Watching,
             State::Countdown { call, deadline } => Status::StartingIn {
-                app: call.app,
+                app: call.label.clone(),
                 seconds: seconds_left(*deadline, now),
             },
-            State::Starting { call, .. } => Status::Starting { app: call.app },
-            State::Recording { call, .. } => Status::RecordingAuto { app: call.app },
-            State::Kept { call } => Status::RecordingKept { app: call.app },
+            State::Starting { call, .. } => Status::Starting {
+                app: call.label.clone(),
+            },
+            State::Recording { call, .. } => Status::RecordingAuto {
+                app: call.label.clone(),
+            },
+            State::Kept { call } => Status::RecordingKept {
+                app: call.label.clone(),
+            },
             State::StopCountdown { call, deadline } => Status::StoppingIn {
-                app: call.app,
+                app: call.label.clone(),
                 seconds: seconds_left(*deadline, now),
             },
             State::Stopping { .. } => Status::Stopping,
             State::Manual => Status::RecordingManual,
-            State::Skipping { app, .. } => Status::Skipping { app: *app },
+            State::Skipping { label, .. } => Status::Skipping { app: label.clone() },
         }
     }
 
@@ -384,15 +421,28 @@ mod tests {
 
     fn zoom() -> Call {
         Call {
-            app: CallApp::Zoom,
+            app_key: "us.zoom.xos".into(),
+            label: "Zoom".into(),
+            source: "zoom".into(),
             meet_code: None,
         }
     }
 
     fn meet() -> Call {
         Call {
-            app: CallApp::GoogleMeet,
+            app_key: "com.google.Chrome".into(),
+            label: "Google Meet".into(),
+            source: "google-meet".into(),
             meet_code: Some("abc-defg-hij".into()),
+        }
+    }
+
+    fn chrome_unlabelled() -> Call {
+        Call {
+            app_key: "com.google.Chrome".into(),
+            label: "Google Chrome".into(),
+            source: "other-call".into(),
+            meet_code: None,
         }
     }
 
@@ -433,7 +483,7 @@ mod tests {
                     now: Duration::from_secs(self.second),
                     call: call.clone(),
                     running_apps: if running {
-                        vec![CallApp::Zoom, CallApp::GoogleMeet, CallApp::SlackHuddle]
+                        vec!["us.zoom.xos".to_string(), "com.google.Chrome".to_string()]
                     } else {
                         vec![]
                     },
@@ -476,7 +526,7 @@ mod tests {
         assert_eq!(
             sim.status(),
             Status::StartingIn {
-                app: CallApp::Zoom,
+                app: "Zoom".to_string(),
                 seconds: 5
             }
         );
@@ -484,7 +534,7 @@ mod tests {
         assert_eq!(
             sim.status(),
             Status::StartingIn {
-                app: CallApp::Zoom,
+                app: "Zoom".to_string(),
                 seconds: 2
             }
         );
@@ -494,22 +544,26 @@ mod tests {
         );
         sim.run(3, Some(zoom()));
         assert_eq!(sim.starts, vec![zoom()]);
-        assert_eq!(sim.status(), Status::RecordingAuto { app: CallApp::Zoom });
+        assert_eq!(
+            sim.status(),
+            Status::RecordingAuto {
+                app: "Zoom".to_string()
+            }
+        );
 
         sim.run(600, Some(zoom()));
         assert_eq!(sim.stops, 0);
 
         // The call ends: 20s grace, then a 10s warning, then stop.
         sim.run(19, None);
-        assert_eq!(sim.status(), Status::RecordingAuto { app: CallApp::Zoom });
-        sim.run(2, None);
-        assert!(matches!(
+        assert_eq!(
             sim.status(),
-            Status::StoppingIn {
-                app: CallApp::Zoom,
-                ..
+            Status::RecordingAuto {
+                app: "Zoom".to_string()
             }
-        ));
+        );
+        sim.run(2, None);
+        assert!(matches!(sim.status(), Status::StoppingIn { .. }));
         assert_eq!(sim.stops, 0);
         sim.run(10, None);
         assert_eq!(sim.stops, 1);
@@ -548,7 +602,12 @@ mod tests {
         sim.run(25, None);
         assert!(matches!(sim.status(), Status::StoppingIn { .. }));
         sim.run(5, Some(zoom()));
-        assert_eq!(sim.status(), Status::RecordingAuto { app: CallApp::Zoom });
+        assert_eq!(
+            sim.status(),
+            Status::RecordingAuto {
+                app: "Zoom".to_string()
+            }
+        );
         sim.run(60, Some(zoom()));
         assert_eq!(sim.stops, 0);
     }
@@ -582,7 +641,12 @@ mod tests {
         sim.recording = false;
         sim.run(60, Some(zoom()));
         assert!(sim.starts.is_empty());
-        assert_eq!(sim.status(), Status::Skipping { app: CallApp::Zoom });
+        assert_eq!(
+            sim.status(),
+            Status::Skipping {
+                app: "Zoom".to_string()
+            }
+        );
         // The next call is.
         sim.run(30, None);
         sim.run(10, Some(zoom()));
@@ -611,7 +675,12 @@ mod tests {
         assert!(sim.machine.cancel_start());
         sim.run(600, Some(zoom()));
         assert!(sim.starts.is_empty());
-        assert_eq!(sim.status(), Status::Skipping { app: CallApp::Zoom });
+        assert_eq!(
+            sim.status(),
+            Status::Skipping {
+                app: "Zoom".to_string()
+            }
+        );
         // A short microphone drop-out during the skipped call does not restart the countdown.
         sim.run(10, None);
         sim.run(60, Some(zoom()));
@@ -649,10 +718,20 @@ mod tests {
             sim.stops, 0,
             "kept: no automatic stop while nothing changes"
         );
-        assert_eq!(sim.status(), Status::RecordingKept { app: CallApp::Zoom });
+        assert_eq!(
+            sim.status(),
+            Status::RecordingKept {
+                app: "Zoom".to_string()
+            }
+        );
         // The call is seen again, then ends again: that is the next end signal.
         sim.run(30, Some(zoom()));
-        assert_eq!(sim.status(), Status::RecordingAuto { app: CallApp::Zoom });
+        assert_eq!(
+            sim.status(),
+            Status::RecordingAuto {
+                app: "Zoom".to_string()
+            }
+        );
         sim.run(31, None);
         assert_eq!(sim.stops, 1);
         assert!(
@@ -707,7 +786,7 @@ mod tests {
         assert_eq!(
             sim.status(),
             Status::RecordingAuto {
-                app: CallApp::GoogleMeet
+                app: "Google Meet".to_string()
             }
         );
     }
@@ -719,7 +798,12 @@ mod tests {
         sim.run(120, Some(zoom()));
         assert_eq!(sim.starts.len(), 1);
         assert_eq!(sim.failures, 1);
-        assert_eq!(sim.status(), Status::Skipping { app: CallApp::Zoom });
+        assert_eq!(
+            sim.status(),
+            Status::Skipping {
+                app: "Zoom".to_string()
+            }
+        );
     }
 
     #[test]
@@ -757,5 +841,40 @@ mod tests {
             seconds_left(Duration::from_secs(5), Duration::from_secs(9)),
             0
         );
+    }
+
+    #[test]
+    fn a_label_learned_after_the_start_is_used_for_the_saved_meeting() {
+        let mut sim = Sim::new();
+        // Chrome's tabs could not be read at first...
+        sim.run(10, Some(chrome_unlabelled()));
+        assert_eq!(
+            sim.status(),
+            Status::RecordingAuto {
+                app: "Google Chrome".to_string()
+            }
+        );
+        // ...then they could.
+        sim.run(5, Some(meet()));
+        assert_eq!(
+            sim.status(),
+            Status::RecordingAuto {
+                app: "Google Meet".to_string()
+            }
+        );
+        // Losing the tab information again does not lose the label.
+        sim.run(5, Some(chrome_unlabelled()));
+        sim.run(35, None);
+        assert_eq!(sim.stops, 1);
+        assert_eq!(sim.machine.take_recorded_call(), Some(meet()));
+    }
+
+    #[test]
+    fn switching_auto_record_off_forgets_the_pending_label() {
+        let mut sim = Sim::new();
+        sim.run(10, Some(zoom()));
+        sim.machine.reset();
+        assert_eq!(sim.machine.take_recorded_call(), None);
+        assert_eq!(sim.status(), Status::Watching);
     }
 }

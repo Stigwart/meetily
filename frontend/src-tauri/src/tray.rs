@@ -42,6 +42,13 @@ fn handle_menu_event<R: Runtime>(app: &AppHandle<R>, item_id: &str) {
         "resume_recording" => resume_recording_handler(app),
         "stop_recording" => stop_recording_handler(app),
         "open_window" => focus_main_window(app),
+        // FORK: auto-record actions
+        crate::fork::autorecord::service::MENU_CANCEL => {
+            crate::fork::autorecord::service::cancel_start(app);
+        }
+        crate::fork::autorecord::service::MENU_KEEP => {
+            crate::fork::autorecord::service::keep_recording(app);
+        }
         "settings" => {
             focus_main_window(app);
             if let Some(window) = app.get_webview_window("main") {
@@ -324,6 +331,18 @@ fn build_menu<R: Runtime>(
     can_record: bool, // True if recording is allowed (onboarding complete OR transcription model ready)
 ) -> tauri::Result<tauri::menu::Menu<R>> {
     let mut builder = MenuBuilder::new(app);
+
+    // FORK: auto-record status line and its Cancel / Keep recording actions.
+    let fork_lines = crate::fork::autorecord::service::tray_lines(&crate::fork::autorecord::service::report());
+    for (id, text) in &fork_lines {
+        builder = match id {
+            Some(id) => builder.item(&MenuItemBuilder::with_id(*id, text).build(app)?),
+            None => builder.item(&MenuItemBuilder::new(text).enabled(false).build(app)?),
+        };
+    }
+    if !fork_lines.is_empty() {
+        builder = builder.item(&PredefinedMenuItem::separator(app)?);
+    }
 
     // If recording is not allowed (during onboarding, no transcription model), show disabled message
     if !can_record {
