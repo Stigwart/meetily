@@ -178,6 +178,10 @@ async fn run_retranscription<R: Runtime>(
     model: Option<String>,
     provider: Option<String>,
 ) -> Result<RetranscriptionResult> {
+    // FORK: the window may still hold the folder the meeting was recorded in;
+    // the meeting has since been moved to its own folder.
+    let meeting_folder_path =
+        crate::fork::recordings::current_folder(&app, &meeting_id, meeting_folder_path).await;
     let folder_path = PathBuf::from(&meeting_folder_path);
     let audio_path = find_audio_file(&folder_path)?;
 
