@@ -120,7 +120,7 @@ export function PreferenceSettings() {
           await invoke('open_models_folder');
           break;
         case 'recordings':
-          await invoke('open_recordings_folder');
+          await invoke('fork_export_open_folder'); // FORK: meetings folder
           break;
       }
 

@@ -781,6 +781,8 @@ pub fn run() {
             fork::calendar::commands::fork_calendar_pick_event, // FORK
             fork::calendar::commands::fork_calendar_clear_event, // FORK
             fork::calendar::commands::fork_calendar_rematch, // FORK
+            fork::templates::commands::fork_templates_get_settings, // FORK: F4
+            fork::templates::commands::fork_templates_set_settings,
             fork::autorecord::commands::fork_autorecord_open_permission, // FORK
             analytics::commands::init_analytics,
             analytics::commands::disable_analytics,

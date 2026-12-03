@@ -13,15 +13,10 @@ type FolderStructure = 'flat' | 'year' | 'year_month';
 interface ExportSettings {
   enabled: boolean;
   root: string;
-  separate_folders: boolean;
-  summaries_folder: string;
-  transcripts_folder: string;
-  audio_folder: string;
   structure: FolderStructure;
   export_summary: boolean;
   export_transcript: boolean;
   export_metadata: boolean;
-  export_audio: boolean;
   re_export_on_edit: boolean;
   run_after_enabled: boolean;
   run_after_command: string;
@@ -46,9 +41,9 @@ const quietButtonClass =
   'px-3 py-2 text-sm text-gray-600 rounded-md hover:bg-gray-100 transition-colors disabled:opacity-50';
 
 const STRUCTURES: { value: FolderStructure; label: string; example: string }[] = [
-  { value: 'flat', label: 'Flat', example: 'Meetings/2026-12-03 1435 - Title' },
-  { value: 'year', label: 'By year', example: 'Meetings/2026/2026-12-03 1435 - Title' },
-  { value: 'year_month', label: 'By year and month', example: 'Meetings/2026/12/2026-12-03 1435 - Title' },
+  { value: 'flat', label: 'Flat', example: 'Meetings/031226 1435 Title' },
+  { value: 'year', label: 'By year', example: 'Meetings/2026/031226 1435 Title' },
+  { value: 'year_month', label: 'By year and month', example: 'Meetings/2026/12/031226 1435 Title' },
 ];
 
 export function ForkExportSettings() {
@@ -105,7 +100,7 @@ export function ForkExportSettings() {
     }
   };
 
-  const pickFolder = async (key: 'root' | 'summaries_folder' | 'transcripts_folder' | 'audio_folder', title: string) => {
+  const pickFolder = async (key: 'root', title: string) => {
     try {
       const folder = await invoke<string | null>('fork_export_pick_folder', { title });
       if (folder) await save({ [key]: folder });
@@ -118,7 +113,7 @@ export function ForkExportSettings() {
     try {
       await invoke('fork_export_open_folder');
     } catch (error) {
-      toast.error('Could not open the export folder', { description: String(error) });
+      toast.error('Could not open the meetings folder', { description: String(error) });
     }
   };
 
@@ -129,18 +124,18 @@ export function ForkExportSettings() {
       const report = await invoke<BackfillReport>('fork_export_backfill', { includeExported });
       setBackfill(report);
       if (report.stopped) {
-        toast.warning('Export stopped early', { description: report.stopped });
+        toast.warning('Stopped early', { description: report.stopped });
       } else if (report.failed > 0) {
-        toast.warning(`Exported ${report.exported} meeting(s), ${report.failed} failed`, {
+        toast.warning(`Updated ${report.exported} meeting(s), ${report.failed} failed`, {
           description: 'Details are in the app log.',
         });
       } else if (report.total === 0) {
-        toast.success('Nothing to export: every meeting is already exported');
+        toast.success('Nothing to do: every meeting is already in the folder');
       } else {
-        toast.success(`Exported ${report.exported} meeting(s)`);
+        toast.success(`Updated ${report.exported} meeting(s)`);
       }
     } catch (error) {
-      toast.error('Could not export past meetings', { description: String(error) });
+      toast.error('Could not update past meetings', { description: String(error) });
     } finally {
       setBackfillRunning(false);
       refreshStatus();
@@ -157,29 +152,7 @@ export function ForkExportSettings() {
   }
 
   const off = !settings.enabled;
-  const folderRow = (
-    key: 'summaries_folder' | 'transcripts_folder' | 'audio_folder',
-    label: string,
-    title: string,
-  ) => (
-    <div className="flex items-center justify-between gap-4 py-2">
-      <div className="min-w-0">
-        <div className="text-sm font-medium">{label}</div>
-        <div className="text-sm text-gray-600 break-all">{settings[key] || 'Same as the export folder'}</div>
-      </div>
-      <div className="flex shrink-0 gap-2">
-        <button className={buttonClass} disabled={saving} onClick={() => pickFolder(key, title)}>
-          Change…
-        </button>
-        {settings[key] && (
-          <button className={quietButtonClass} disabled={saving} onClick={() => save({ [key]: '' })}>
-            Clear
-          </button>
-        )}
-      </div>
-    </div>
-  );
-  const checkbox = (key: 'export_summary' | 'export_transcript' | 'export_metadata' | 'export_audio', label: string, hint: string) => (
+  const checkbox = (key: 'export_summary' | 'export_transcript' | 'export_metadata', label: string, hint: string) => (
     <label className="flex items-start gap-3 py-1 cursor-pointer">
       <input
         type="checkbox"
@@ -200,15 +173,17 @@ export function ForkExportSettings() {
       <div>
         <h3 className="text-lg font-semibold mb-4">Storage &amp; Export</h3>
         <p className="text-sm text-gray-600">
-          Every finished meeting is saved as files in a folder you choose, so other tools can pick them up.
+          Every meeting lives in its own folder inside a folder you choose: the summary and transcript as Markdown,
+          and a <code>raw</code> folder with the audio and data files. Other tools can pick them up from there.
         </p>
       </div>
 
       <div className="flex items-center justify-between p-4 border rounded-lg">
         <div className="flex-1">
-          <div className="font-medium">Export meetings automatically</div>
+          <div className="font-medium">Save meetings to the meetings folder</div>
           <div className="text-sm text-gray-600">
-            Exports when the summary is ready. If there is no summary, the transcript is exported on its own after a couple of minutes.
+            When a recording ends it is moved to its folder with the transcript. The summary is added when it is ready.
+            Off: meetings stay inside Meetnote&apos;s own data.
           </div>
         </div>
         <Switch checked={settings.enabled} disabled={saving} onCheckedChange={enabled => save({ enabled })} />
@@ -218,20 +193,20 @@ export function ForkExportSettings() {
         <div className="flex items-start gap-3 p-4 border border-yellow-300 rounded-lg bg-yellow-50">
           <AlertTriangle className="w-5 h-5 text-yellow-700 shrink-0 mt-0.5" />
           <div className="text-sm text-yellow-800">
-            {status.destination_problem}. Meetings are kept safely in Meetnote and will be exported when the folder is back.
+            {status.destination_problem}. Meetings are kept safely in Meetnote and will be moved there when the folder is back.
           </div>
         </div>
       )}
 
       <div className={`p-4 border rounded-lg bg-gray-50 ${off ? 'opacity-60' : ''}`}>
-        <div className="font-medium mb-2">Export folder</div>
+        <div className="font-medium mb-2">Meetings folder</div>
         <div className="text-sm text-gray-600 mb-3 break-all">{settings.root}</div>
         <div className="flex flex-wrap items-center gap-2">
           <button className={`flex items-center gap-2 ${buttonClass}`} onClick={openFolder}>
             <FolderOpen className="w-4 h-4" />
-            Open export folder
+            Open meetings folder
           </button>
-          <button className={buttonClass} disabled={saving} onClick={() => pickFolder('root', 'Choose the export folder')}>
+          <button className={buttonClass} disabled={saving} onClick={() => pickFolder('root', 'Choose the meetings folder')}>
             Change…
           </button>
           {settings.root !== defaultRoot && (
@@ -241,11 +216,11 @@ export function ForkExportSettings() {
           )}
         </div>
         <div className="text-xs text-gray-500 mt-2">
-          Works with Google Drive, iCloud Drive and Dropbox folders. Meetings already exported stay where they are.
+          Works with Google Drive, iCloud Drive and Dropbox folders. Recording never depends on this folder: if it is unavailable, meetings wait in Meetnote and are moved later. After changing it, each meeting moves to the new folder the next time it is updated, or use &quot;Update everything&quot; below.
         </div>
         {status && (
           <div className="text-xs text-gray-500 mt-1">
-            {status.counts.exported} of {status.counts.meetings} meetings exported
+            {status.counts.exported} of {status.counts.meetings} meetings in the folder
             {status.counts.queued > 0 && ` · ${status.counts.queued} waiting for the folder`}
             {status.counts.failed > 0 && ` · ${status.counts.failed} failed (retried at next launch)`}
           </div>
@@ -253,63 +228,40 @@ export function ForkExportSettings() {
       </div>
 
       <div className={`p-4 border rounded-lg ${off ? 'opacity-60' : ''}`}>
-        <div className="flex items-center justify-between">
-          <div className="flex-1">
-            <div className="font-medium">Separate folders per file type</div>
-            <div className="text-sm text-gray-600">
-              Off: one folder per meeting. On: summaries, transcripts and audio each go to their own folder.
-            </div>
-          </div>
-          <Switch
-            checked={settings.separate_folders}
-            disabled={saving}
-            onCheckedChange={separate_folders => save({ separate_folders })}
-          />
+        <div className="text-sm font-medium mb-2">Folder structure</div>
+        <div className="space-y-1">
+          {STRUCTURES.map(option => (
+            <label key={option.value} className="flex items-start gap-3 py-1 cursor-pointer">
+              <input
+                type="radio"
+                name="fork-export-structure"
+                className="mt-1 h-4 w-4"
+                checked={settings.structure === option.value}
+                disabled={saving}
+                onChange={() => save({ structure: option.value })}
+              />
+              <span>
+                <span className="text-sm font-medium">{option.label}</span>
+                <span className="block text-xs text-gray-500">{option.example}</span>
+              </span>
+            </label>
+          ))}
         </div>
-        {settings.separate_folders ? (
-          <div className="mt-3 divide-y">
-            {folderRow('summaries_folder', 'Summaries', 'Choose the summaries folder')}
-            {folderRow('transcripts_folder', 'Transcripts', 'Choose the transcripts folder')}
-            {folderRow('audio_folder', 'Audio', 'Choose the audio folder')}
-          </div>
-        ) : (
-          <div className="mt-4">
-            <div className="text-sm font-medium mb-2">Folder structure</div>
-            <div className="space-y-1">
-              {STRUCTURES.map(option => (
-                <label key={option.value} className="flex items-start gap-3 py-1 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="fork-export-structure"
-                    className="mt-1 h-4 w-4"
-                    checked={settings.structure === option.value}
-                    disabled={saving}
-                    onChange={() => save({ structure: option.value })}
-                  />
-                  <span>
-                    <span className="text-sm font-medium">{option.label}</span>
-                    <span className="block text-xs text-gray-500">{option.example}</span>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
 
       <div className={`p-4 border rounded-lg ${off ? 'opacity-60' : ''}`}>
-        <div className="font-medium mb-2">Files to export</div>
+        <div className="font-medium mb-2">Files to write</div>
         {checkbox('export_summary', 'Summary (Markdown)', 'summary.md')}
         {checkbox('export_transcript', 'Transcript (Markdown)', 'transcript.md')}
-        {checkbox('export_metadata', 'Metadata (JSON)', 'meeting.json, for scripts and other tools')}
-        {checkbox('export_audio', 'Audio', 'A copy of the recording. Uses more disk space.')}
+        {checkbox('export_metadata', 'Metadata (JSON)', 'raw/meeting.json, for scripts and other tools')}
+        <div className="text-xs text-gray-500 mt-2">The audio and the app&apos;s own data files are always kept in the raw folder.</div>
       </div>
 
       <div className={`flex items-center justify-between p-4 border rounded-lg ${off ? 'opacity-60' : ''}`}>
         <div className="flex-1">
-          <div className="font-medium">Re-export on edit</div>
+          <div className="font-medium">Update files on edit</div>
           <div className="text-sm text-gray-600">
-            Update the exported files when you edit the title or summary, or regenerate the summary. The folder name never changes.
+            Update the files when you edit the title or summary, or regenerate the summary. The folder is renamed when the title changes.
           </div>
         </div>
         <Switch
@@ -320,16 +272,16 @@ export function ForkExportSettings() {
       </div>
 
       <div className={`p-4 border rounded-lg ${off ? 'opacity-60' : ''}`}>
-        <div className="font-medium mb-1">Export all past meetings</div>
+        <div className="font-medium mb-1">Past meetings</div>
         <div className="text-sm text-gray-600 mb-3">
-          Exports every meeting that has not been exported yet.
+          Moves every meeting that is not in the meetings folder yet.
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button className={buttonClass} disabled={off || backfillRunning} onClick={() => runBackfill(false)}>
-            {backfillRunning ? 'Exporting…' : 'Export past meetings'}
+            {backfillRunning ? 'Working…' : 'Move past meetings'}
           </button>
           <button className={quietButtonClass} disabled={off || backfillRunning} onClick={() => runBackfill(true)}>
-            Re-export everything
+            Update everything
           </button>
         </div>
         {backfill && backfill.total > 0 && (
@@ -351,9 +303,9 @@ export function ForkExportSettings() {
       <div className={`p-4 border rounded-lg ${off ? 'opacity-60' : ''}`}>
         <div className="flex items-center justify-between">
           <div className="flex-1">
-            <div className="font-medium">Run after export (advanced)</div>
+            <div className="font-medium">Run after a meeting is saved (advanced)</div>
             <div className="text-sm text-gray-600">
-              Runs a shell command after each export. Available variables: MEETING_DIR, MEETING_JSON, MEETING_ID, MEETING_TITLE. Output goes to the app log.
+              Runs a shell command each time a meeting folder is written or updated. Available variables: MEETING_DIR, MEETING_JSON, MEETING_ID, MEETING_TITLE. Output goes to the app log.
             </div>
           </div>
           <Switch
