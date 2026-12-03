@@ -50,15 +50,10 @@ fn main() {
             Err(e) => say(format!("could not list audio processes: {:?}", e)),
         }
 
-        let chrome_active = using_input
-            .iter()
-            .any(|b| b.starts_with("com.google.Chrome"));
-        let meet_tabs = if chrome_active {
-            meet_tabs()
-        } else {
-            BTreeSet::new()
-        };
-
+        // Asked every second (not only while Chrome uses the microphone) so we
+        // can see what the Meet tab looks like while muted and after leaving.
+        let chrome_active = true;
+        let meet_tabs = meet_tabs();
         let current = (using_input, meet_tabs);
         if previous.as_ref() != Some(&current) {
             if current.0.is_empty() {
@@ -71,7 +66,7 @@ fn main() {
             }
             if chrome_active {
                 if current.1.is_empty() {
-                    say("  Chrome Meet tabs: none found".to_string());
+                    say("  Chrome Meet tabs: none".to_string());
                 } else {
                     say(format!(
                         "  Chrome Meet tabs: {}",
@@ -85,10 +80,25 @@ fn main() {
     }
 }
 
-/// Meet call addresses open in Chrome. Other tabs are never printed.
+/// Google Meet tabs open in Chrome, as "address | tab title". Other tabs are
+/// never printed, and Chrome is not started if it is not running.
 #[cfg(target_os = "macos")]
 fn meet_tabs() -> std::collections::BTreeSet<String> {
-    let script = r#"tell application "Google Chrome" to get URL of tabs of windows"#;
+    let script = r#"
+if application "Google Chrome" is running then
+    tell application "Google Chrome"
+        set out to ""
+        repeat with w in windows
+            repeat with t in tabs of w
+                set u to URL of t
+                if u starts with "https://meet.google.com/" then set out to out & u & tab & (title of t) & linefeed
+            end repeat
+        end repeat
+        return out
+    end tell
+end if
+return ""
+"#;
     let output = match std::process::Command::new("/usr/bin/osascript")
         .arg("-e")
         .arg(script)
@@ -102,20 +112,12 @@ fn meet_tabs() -> std::collections::BTreeSet<String> {
         return [format!("(Chrome did not answer: {})", error)].into();
     }
     String::from_utf8_lossy(&output.stdout)
-        .split(',')
-        .map(str::trim)
-        .filter_map(|url| {
-            let rest = url.strip_prefix("https://meet.google.com/")?;
-            let code: String = rest
-                .chars()
-                .take_while(|c| c.is_ascii_lowercase() || *c == '-')
-                .collect();
-            let parts: Vec<&str> = code.split('-').collect();
-            let looks_like_call = parts.len() == 3
-                && parts[0].len() == 3
-                && parts[1].len() == 4
-                && parts[2].len() == 3;
-            looks_like_call.then(|| format!("meet.google.com/{}", code))
+        .lines()
+        .filter_map(|line| {
+            let (url, title) = line.split_once('\t')?;
+            let path = url.strip_prefix("https://meet.google.com/")?;
+            let path = path.split(['?', '#']).next().unwrap_or("");
+            Some(format!("meet.google.com/{} | {}", path, title.trim()))
         })
         .collect()
 }
