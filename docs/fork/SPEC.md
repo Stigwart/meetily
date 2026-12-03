@@ -2,7 +2,7 @@
 
 Owner: Stuart Davis (GitHub: Stigwart)
 Date: 3 December 2026
-Status: v1, ready to build
+Status: v1, decisions D1–D9 made, ready to build
 Upstream: https://github.com/Zackriya-Solutions/meetily (Community Edition, MIT licence)
 
 ---
@@ -50,6 +50,22 @@ Present each one with short pros and cons and wait for an answer. Do not pick on
 | D7 | Google Meet browsers | Chrome only / Chrome plus other Chromium browsers (Arc, Brave, Edge) if the same detection works / plus Safari. |
 | D8 | Notion export | Include in v1 / leave out and rely on folder export only. |
 | D9 | Audio retention default | Keep forever / delete after 30 days / delete after 90 days. |
+
+### Decisions made (3 December 2026)
+
+Full detail in `DECISIONS.md`. Where the rest of this spec says "per Dn" or "if Dn", these answers apply.
+
+| # | Answer |
+|---|---|
+| D1 | (a) New name and bundle ID: **Earshot** / `com.stigwart.earshot` (name chosen by Claude Code at Stuart's request; not "Meetily") |
+| D2 | Yes, import existing data |
+| D3 | (b) Free self-signed certificate |
+| D4 | (a) Release script on my Mac |
+| D5 | (b) Google Calendar API directly |
+| D6 | (C) Title, attendees and agenda in notes and export, and given to the AI summary |
+| D7 | Chrome only |
+| D8 | Leave out; local folder export only |
+| D9 | Delete after 30 days |
 
 ## 5. Feature specs
 
