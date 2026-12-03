@@ -83,6 +83,7 @@ Stuart approved the Phase 1 plan without answering these two; the non-destructiv
 | P4-2 | Where custom templates are stored | **(b) In Meetnote's main data folder** | One small edit to upstream's template loader. |
 | P4-3 | "Meeting details" section with custom templates | **(a) Always** | Same for every template. |
 | - | Parakeet and vocabulary | Finding | Parakeet (the engine Stuart uses) cannot take a vocabulary. With Parakeet the vocabulary only drives correction pairs and summary spelling. Whisper gets the terms as its initial prompt. |
+| - | Attendee names and Whisper | Finding | A meeting is matched to its calendar event after the recording ends, so during a live Whisper recording only the global terms are used. Attendee names and companies are used for re-transcription and for summaries. |
 
 ### One folder per meeting (Stuart's change to F1, 3 December 2026)
 
