@@ -458,7 +458,7 @@ fn folder_to_trash(folder_path: Option<&str>, working_dir: Option<&Path>) -> Opt
     inside_working.then_some(folder)
 }
 
-fn move_to_trash(folder: &Path) -> Result<(), String> {
+pub(crate) fn move_to_trash(folder: &Path) -> Result<(), String> {
     if !folder.exists() {
         return Ok(());
     }

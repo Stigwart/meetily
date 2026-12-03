@@ -283,7 +283,7 @@ async fn calendar_info(
 
 /// Upstream writes RFC 3339 in most places but a naive `YYYY-MM-DD HH:MM:SS`
 /// (UTC) in a few; accept both.
-fn parse_db_time(value: &str) -> Option<DateTime<Utc>> {
+pub(crate) fn parse_db_time(value: &str) -> Option<DateTime<Utc>> {
     DateTime::parse_from_rfc3339(value)
         .map(|t| t.with_timezone(&Utc))
         .ok()

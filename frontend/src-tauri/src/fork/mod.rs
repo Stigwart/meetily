@@ -11,6 +11,7 @@ pub mod ffmpeg_repair;
 pub mod legacy_import;
 pub mod notices;
 pub mod recordings;
+pub mod retention;
 pub mod search;
 pub mod sqlite_snapshot;
 pub mod templates;

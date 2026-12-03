@@ -724,6 +724,7 @@ pub fn run() {
             fork::export::service::start(&_app.handle());
             fork::autorecord::service::start(&_app.handle()); // FORK: F2
             fork::calendar::service::start(&_app.handle()); // FORK: F3
+            fork::retention::service::start(&_app.handle()); // FORK: F7
 
             // Initialize bundled templates directory for dynamic template discovery
             log::info!("Initializing bundled templates directory...");
@@ -799,6 +800,10 @@ pub fn run() {
             fork::vocabulary::commands::fork_vocabulary_set,
             fork::vocabulary::commands::fork_vocabulary_apply_to_past,
             fork::search::commands::fork_search, // FORK: F6
+            fork::retention::commands::fork_retention_get, // FORK: F7
+            fork::retention::commands::fork_retention_set_days,
+            fork::retention::commands::fork_retention_start,
+            fork::retention::commands::fork_retention_for_meeting,
             fork::autorecord::commands::fork_autorecord_open_permission, // FORK
             analytics::commands::init_analytics,
             analytics::commands::disable_analytics,

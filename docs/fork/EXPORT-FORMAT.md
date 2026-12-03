@@ -13,7 +13,7 @@ Every meeting lives in one folder. This is the only copy: the app plays audio an
     summary.md
     transcript.md
     raw/
-      audio.mp4          the recording
+      audio.mp4          the recording (moved to the Trash by the audio clean-up, if switched on)
       metadata.json      the recorder's own data
       transcripts.json   the recorder's own data
       meeting.json       everything about the meeting, for scripts (below)
