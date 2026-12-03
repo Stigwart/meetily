@@ -13,6 +13,7 @@ pub mod notices;
 pub mod recordings;
 pub mod retention;
 pub mod search;
+pub mod speakers;
 pub mod sqlite_snapshot;
 pub mod templates;
 pub mod vocabulary;

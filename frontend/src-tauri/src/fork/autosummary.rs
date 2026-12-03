@@ -28,15 +28,39 @@ pub fn transcript_text(doc: &MeetingDoc) -> String {
     doc.segments
         .iter()
         .filter(|s| !s.text.trim().is_empty())
-        .map(|s| match s.start_s {
-            Some(start) => {
-                let total = start.max(0.0) as u64;
-                format!("[{:02}:{:02}] {}", total / 60, total % 60, s.text.trim())
+        .map(|s| {
+            // F8: say who is speaking when it is known ("Speaker" = unknown).
+            let text = if s.speaker.is_empty() || s.speaker == "Speaker" {
+                s.text.trim().to_string()
+            } else {
+                format!("{}: {}", s.speaker, s.text.trim())
+            };
+            match s.start_s {
+                Some(start) => {
+                    let total = start.max(0.0) as u64;
+                    format!("[{:02}:{:02}] {}", total / 60, total % 60, text)
+                }
+                None => text,
             }
-            None => s.text.trim().to_string(),
         })
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// F8: the transcript with speaker names, for a meeting that has them. A
+/// summary asked for from the meeting page uses this instead of the unlabelled
+/// text the window sends, so "who said what" reaches the summary.
+pub async fn labelled_text(pool: &sqlx::SqlitePool, meeting_id: &str) -> Option<String> {
+    let labels = crate::fork::speakers::store::labels(pool, meeting_id)
+        .await
+        .ok()?;
+    if labels.is_empty() {
+        return None;
+    }
+    let (doc, _) = crate::fork::export::gather::load(pool, meeting_id)
+        .await
+        .ok()??;
+    Some(transcript_text(&doc)).filter(|text| !text.trim().is_empty())
 }
 
 fn decide(

@@ -219,6 +219,11 @@ async fn run_retranscription<R: Runtime>(
         duration_seconds, decoded.sample_rate, decoded.channels
     );
 
+    // FORK: F8 - a recording with "me" on the left and "them" on the right is
+    // transcribed one side at a time so the labels survive.
+    let (decoded, fork_channels) =
+        crate::fork::speakers::retranscribe::take_channels(&app, &meeting_id, decoded).await;
+
     emit_progress(&app, &meeting_id, "decoding", 15, "Converting audio format...");
 
     // Check for cancellation
@@ -270,6 +275,15 @@ async fn run_retranscription<R: Runtime>(
     .await
     .map_err(|e| anyhow!("VAD task panicked: {}", e))?
     .map_err(|e| anyhow!("VAD processing failed: {}", e))?;
+
+    // FORK: F8 - for a left/right recording: each side's speech, microphone first.
+    let (speech_segments, fork_mic_segments) = crate::fork::speakers::retranscribe::segments(
+        fork_channels,
+        speech_segments,
+        VAD_REDEMPTION_TIME_MS,
+    )
+    .await?;
+    let mut fork_speakers: Vec<Option<&'static str>> = Vec::new();
 
     let total_segments = speech_segments.len();
     info!("VAD detected {} speech segments (redemption_time={}ms)", total_segments, VAD_REDEMPTION_TIME_MS);
@@ -402,6 +416,7 @@ async fn run_retranscription<R: Runtime>(
                 if trimmed.len() > 80 { let mut end = 80; while !trimmed.is_char_boundary(end) { end -= 1; } &trimmed[..end] } else { trimmed }
             );
             all_transcripts.push((text, segment.start_timestamp_ms, segment.end_timestamp_ms));
+            fork_speakers.push(crate::fork::speakers::retranscribe::speaker_at(fork_mic_segments, i)); // FORK: F8
             total_confidence += conf;
         } else {
             debug!("Segment {}/{}: {:.1}s — empty transcription", i + 1, processable_count, segment_duration_sec);
@@ -467,6 +482,14 @@ async fn run_retranscription<R: Runtime>(
 
     tx.commit().await
         .map_err(|e| anyhow!("Failed to commit transaction: {}", e))?;
+    // FORK: F8 - store who said each line, and drop echoed lines.
+    crate::fork::speakers::retranscribe::label(
+        &app,
+        &meeting_id,
+        segments.iter().map(|s| s.id.clone()).collect(),
+        &fork_speakers,
+    )
+    .await;
     crate::fork::export::hooks::retranscribed(&app, &meeting_id); // FORK: F1 export, F5 corrections
 
     info!(

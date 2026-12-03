@@ -721,6 +721,7 @@ pub fn run() {
             fork::recordings::init(_app.handle());
             fork::templates::library::init(_app.handle()); // FORK: F4
             fork::vocabulary::service::init(_app.handle()); // FORK: F5
+            fork::speakers::live::init(_app.handle()); // FORK: F8
             fork::export::service::start(&_app.handle());
             fork::autorecord::service::start(&_app.handle()); // FORK: F2
             fork::calendar::service::start(&_app.handle()); // FORK: F3
@@ -804,6 +805,9 @@ pub fn run() {
             fork::retention::commands::fork_retention_set_days,
             fork::retention::commands::fork_retention_start,
             fork::retention::commands::fork_retention_for_meeting,
+            fork::speakers::commands::fork_speakers_get_settings, // FORK: F8
+            fork::speakers::commands::fork_speakers_set_settings,
+            fork::speakers::commands::fork_speakers_for_meeting,
             fork::autorecord::commands::fork_autorecord_open_permission, // FORK
             analytics::commands::init_analytics,
             analytics::commands::disable_analytics,

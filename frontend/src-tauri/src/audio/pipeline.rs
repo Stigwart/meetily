@@ -988,6 +988,11 @@ pub struct AudioPipeline {
     mixer: ProfessionalAudioMixer,
     // Recording sender for pre-mixed audio
     recording_sender_for_mixed: Option<mpsc::UnboundedSender<AudioChunk>>,
+    // FORK: F8 "Me vs Them". When set, the microphone goes through
+    // `vad_processor` and the system audio through this one, so each side is
+    // transcribed separately, and the recording gets left = microphone,
+    // right = system audio instead of the mix.
+    fork_system_vad: Option<ContinuousVadProcessor>,
 }
 
 impl AudioPipeline {
@@ -1050,6 +1055,14 @@ impl AudioPipeline {
         // Note: target_chunk_duration_ms is ignored - VAD controls segmentation now
         let _ = target_chunk_duration_ms;
 
+        // FORK: F8 - a second speech detector for the system audio.
+        let fork_system_vad = if crate::fork::speakers::live::begin_recording() {
+            info!("Me vs Them: microphone and system audio are transcribed separately");
+            Some(ContinuousVadProcessor::new(sample_rate, VAD_REDEMPTION_TIME_MS)?)
+        } else {
+            None
+        };
+
         Ok(Self {
             receiver,
             transcription_sender,
@@ -1063,6 +1076,7 @@ impl AudioPipeline {
             ring_buffer,
             mixer,
             recording_sender_for_mixed: None,  // Will be set by manager
+            fork_system_vad,
         })
     }
 
@@ -1127,7 +1141,62 @@ impl AudioPipeline {
         }
     }
 
+    // FORK: F8 - sends detected speech to transcription, tagged with the side it came from.
+    fn fork_dispatch_segments(&mut self, segments: Vec<super::vad::SpeechSegment>, device_type: DeviceType) {
+        for segment in segments {
+            let duration_ms = segment.end_timestamp_ms - segment.start_timestamp_ms;
+            if segment.samples.len() >= 800 {
+                self.log_stats.record_segment(duration_ms);
+                let transcription_chunk = AudioChunk {
+                    data: segment.samples,
+                    sample_rate: 16000,
+                    timestamp: segment.start_timestamp_ms / 1000.0,
+                    chunk_id: self.chunk_id_counter,
+                    device_type: device_type.clone(),
+                };
+                if self.transcription_sender.send(transcription_chunk).is_err() {
+                    self.log_stats.send_failures += 1;
+                } else {
+                    self.chunk_id_counter += 1;
+                }
+            } else {
+                self.log_stats.short += 1;
+            }
+        }
+    }
+
+    // FORK: F8 - the split version of `emit_mixed_window`: each side has its
+    // own speech detection, and the recording keeps the sides apart
+    // (left = microphone, right = system audio).
+    fn fork_emit_split_window(&mut self, mic_window: &[f32], sys_window: &[f32], timestamp: f64) {
+        match self.vad_processor.process_audio(mic_window) {
+            Ok(segments) => self.fork_dispatch_segments(segments, DeviceType::Microphone),
+            Err(error) => self.log_stats.record_vad_failure(VadOperation::Process, &error),
+        }
+        let system = match self.fork_system_vad.as_mut() {
+            Some(vad) => vad.process_audio(sys_window),
+            None => Ok(Vec::new()),
+        };
+        match system {
+            Ok(segments) => self.fork_dispatch_segments(segments, DeviceType::System),
+            Err(error) => self.log_stats.record_vad_failure(VadOperation::Process, &error),
+        }
+        if let Some(ref sender) = self.recording_sender_for_mixed {
+            let _ = sender.send(AudioChunk {
+                data: crate::fork::speakers::live::interleave(mic_window, sys_window),
+                sample_rate: self.sample_rate,
+                timestamp,
+                chunk_id: self.chunk_id_counter,
+                device_type: DeviceType::Microphone,
+            });
+        }
+    }
+
     fn emit_mixed_window(&mut self, mic_window: &[f32], sys_window: &[f32], timestamp: f64) {
+        // FORK: F8
+        if self.fork_system_vad.is_some() {
+            return self.fork_emit_split_window(mic_window, sys_window, timestamp);
+        }
         // Simple mixing without aggressive ducking
         let mixed_clean = self.mixer.mix_window(&mic_window, &sys_window);
 
@@ -1180,6 +1249,13 @@ impl AudioPipeline {
     fn flush_remaining_audio(&mut self) -> Result<()> {
         #[cfg(target_os = "linux")]
         self.mix_ready(true, 0.0);
+        // FORK: F8 - the system audio's last words.
+        if let Some(flushed) = self.fork_system_vad.as_mut().map(|vad| vad.flush()) {
+            match flushed {
+                Ok(segments) => self.fork_dispatch_segments(segments, DeviceType::System),
+                Err(error) => self.log_stats.record_vad_failure(VadOperation::Flush, &error),
+            }
+        }
         match self.vad_processor.flush() {
             Ok(final_segments) => {
                 for segment in final_segments {

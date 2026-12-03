@@ -172,6 +172,9 @@ pub struct TranscriptUpdate {
     pub audio_start_time: f64, // Seconds from recording start (e.g., 125.3)
     pub audio_end_time: f64,   // Seconds from recording start (e.g., 128.6)
     pub duration: f64,          // Segment duration in seconds (e.g., 3.3)
+    // FORK: F8 - `mic` (me) or `system` (them); absent when labels are off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speaker: Option<String>,
 }
 
 // NOTE: get_transcript_history and get_recording_meeting_name functions
@@ -234,6 +237,8 @@ pub fn start_transcription_task<R: Runtime>(
 
                     let chunk_timestamp = chunk.timestamp;
                     let chunk_duration = chunk.data.len() as f64 / chunk.sample_rate as f64;
+                    // FORK: F8 - which side this speech came from.
+                    let fork_speaker = crate::fork::speakers::live::speaker_for(&chunk.device_type);
                     let processing_started = Instant::now();
 
                     if !engine_clone.is_model_loaded().await {
@@ -246,7 +251,16 @@ pub fn start_transcription_task<R: Runtime>(
                                     stats.confidence_count += 1;
                                 }
 
-                                if should_emit_transcript(&transcript) {
+                                // FORK: F8 - `heard` notes who said it, and is false for
+                                // the microphone echoing what "they" just said.
+                                if should_emit_transcript(&transcript)
+                                    && crate::fork::speakers::live::heard(
+                                        fork_speaker,
+                                        chunk_timestamp,
+                                        chunk_timestamp + chunk_duration,
+                                        &transcript,
+                                    )
+                                {
                                     if SPEECH_DETECTED_EMITTED
                                         .compare_exchange(
                                             false,
@@ -280,6 +294,7 @@ pub fn start_transcription_task<R: Runtime>(
                                         audio_start_time: chunk_timestamp,
                                         audio_end_time: chunk_timestamp + chunk_duration,
                                         duration: chunk_duration,
+                                        speaker: fork_speaker.map(str::to_string), // FORK: F8
                                     };
 
                                     if app_clone.emit("transcript-update", &update).is_ok() {
