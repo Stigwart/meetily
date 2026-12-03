@@ -458,7 +458,7 @@ fn folder_to_trash(folder_path: Option<&str>, working_dir: Option<&Path>) -> Opt
     inside_working.then_some(folder)
 }
 
-fn move_to_trash(folder: &Path) -> Result<(), String> {
+pub(crate) fn move_to_trash(folder: &Path) -> Result<(), String> {
     if !folder.exists() {
         return Ok(());
     }
@@ -587,6 +587,12 @@ pub fn start<R: Runtime>(app: &AppHandle<R>) {
                     let moved = migrate_old_layout(&app).await;
                     if moved > 0 {
                         log::info!("Moved {} meeting(s) into the one-folder layout", moved);
+                    }
+                    // F6: index anything the search does not know about yet.
+                    match crate::fork::search::index::sync(&pool).await {
+                        Ok(0) => {}
+                        Ok(n) => log::info!("Search: indexed {} meeting(s)", n),
+                        Err(e) => log::error!("Search: startup indexing failed: {}", e),
                     }
                 } else if settings.enabled {
                     let queued = store::ids_with_status(&pool, &[STATUS_QUEUED])

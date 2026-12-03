@@ -7,6 +7,7 @@ import { listen } from '@tauri-apps/api/event';
 import { FolderOpen, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Switch } from '@/components/ui/switch';
+import { ForkAudioCleanup } from '@/components/ForkAudioCleanup';
 
 type FolderStructure = 'flat' | 'year' | 'year_month';
 
@@ -329,6 +330,8 @@ export function ForkExportSettings() {
         />
         <div className="text-xs text-gray-500 mt-1">Type the command first, then switch it on.</div>
       </div>
+
+      <ForkAudioCleanup />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { TranscriptView } from '@/components/TranscriptView';
 import { VirtualizedTranscriptView } from '@/components/VirtualizedTranscriptView';
 import { TranscriptButtonGroup } from './TranscriptButtonGroup';
 import { useMemo } from 'react';
+import { ForkAudioRemovedNote } from '@/components/ForkAudioCleanup'; // FORK
 
 interface TranscriptPanelProps {
   transcripts: Transcript[];
@@ -77,6 +78,9 @@ export function TranscriptPanel({
           onRefetchTranscripts={onRefetchTranscripts}
         />
       </div>
+
+      {/* FORK: F7 - say so when the audio clean-up removed this meeting's audio */}
+      <ForkAudioRemovedNote meetingId={meetingId} />
 
       {/* Transcript content - use virtualized view for better performance */}
       <div className="flex-1 overflow-hidden pb-4">

@@ -286,7 +286,7 @@ fn transfer_recording(source: &Path, raw: &Path, moving: bool) -> Result<(), Exp
 }
 
 /// The recording's audio file inside `raw`: any `audio.*`.
-fn find_audio(raw: &Path) -> Option<PathBuf> {
+pub(crate) fn find_audio(raw: &Path) -> Option<PathBuf> {
     let mut candidates: Vec<PathBuf> = std::fs::read_dir(raw)
         .ok()?
         .flatten()
