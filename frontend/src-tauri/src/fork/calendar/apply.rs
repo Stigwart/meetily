@@ -287,29 +287,6 @@ pub async fn ai_title(pool: &SqlitePool, meeting_id: &str, ai_name: &str) -> Opt
     Some(title)
 }
 
-/// Text given to the AI summary so it knows who was there and what the
-/// meeting was for (decision D6).
-pub fn summary_context(event: &Event) -> String {
-    let mut text = String::from("Calendar details for this meeting (from the user's calendar; use them for names and context, do not invent anything beyond the transcript):\n");
-    text.push_str(&format!("- Calendar title: {}\n", event.title));
-    if let Some(organiser) = &event.organiser {
-        text.push_str(&format!("- Organiser: {}\n", organiser.display()));
-    }
-    if !event.attendees.is_empty() {
-        let names: Vec<String> = event
-            .attendees
-            .iter()
-            .map(|p| p.display())
-            .filter(|s| !s.is_empty())
-            .collect();
-        text.push_str(&format!("- Invited: {}\n", names.join("; ")));
-    }
-    if let Some(agenda) = event.trimmed_description() {
-        text.push_str(&format!("- Agenda / description:\n{}\n", agenda));
-    }
-    text
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -337,6 +314,7 @@ mod tests {
                 email: Some("amy@example.com".into()),
             }],
             links: links.iter().map(|l| l.to_string()).collect(),
+            attachments: vec![],
         }
     }
 
@@ -607,15 +585,5 @@ mod tests {
             automatic(&pool, "nope", &[], true, None).await.unwrap(),
             None
         );
-    }
-
-    #[test]
-    fn the_summary_is_told_who_was_invited_and_the_agenda() {
-        let start: DateTime<Utc> = "2026-12-03T14:00:00Z".parse().unwrap();
-        let text = summary_context(&event("e1", "Weekly sync", start, &[]));
-        assert!(text.contains("Calendar title: Weekly sync"));
-        assert!(text.contains("Organiser: Ed Biden <ed@example.com>"));
-        assert!(text.contains("Invited: amy@example.com"));
-        assert!(text.contains("Discuss roadmap"));
     }
 }

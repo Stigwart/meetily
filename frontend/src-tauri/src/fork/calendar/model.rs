@@ -38,6 +38,15 @@ pub struct Event {
     pub attendees: Vec<Person>,
     /// Every link found on the event (conference link, location, description).
     pub links: Vec<String>,
+    /// Files attached to the event (name and link; the contents are not read).
+    #[serde(default)]
+    pub attachments: Vec<Attachment>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Attachment {
+    pub title: String,
+    pub url: String,
 }
 
 /// Longest agenda text kept with a meeting.
@@ -52,13 +61,19 @@ impl Event {
             .find(|link| is_call_link(link))
     }
 
-    /// The agenda, trimmed to [`MAX_DESCRIPTION_CHARS`].
+    /// The agenda as plain text, trimmed to [`MAX_DESCRIPTION_CHARS`].
     pub fn trimmed_description(&self) -> Option<String> {
-        let text = self.description.as_deref()?.trim();
+        let text = plain_text(self.description.as_deref()?);
         if text.is_empty() {
             return None;
         }
-        Some(text.chars().take(MAX_DESCRIPTION_CHARS).collect())
+        Some(
+            text.chars()
+                .take(MAX_DESCRIPTION_CHARS)
+                .collect::<String>()
+                .trim_end()
+                .to_string(),
+        )
     }
 
     /// `#norecord` anywhere in the title or description.
@@ -66,6 +81,51 @@ impl Event {
         let tagged = |text: &str| text.to_ascii_lowercase().contains("#norecord");
         tagged(&self.title) || self.description.as_deref().map(tagged).unwrap_or(false)
     }
+}
+
+/// Google stores descriptions as simple HTML. Turns that into plain text:
+/// line breaks kept, tags dropped, common entities decoded.
+pub fn plain_text(html: &str) -> String {
+    let mut out = String::new();
+    let mut rest = html;
+    while let Some(open) = rest.find('<') {
+        out.push_str(&rest[..open]);
+        let Some(close) = rest[open..].find('>') else {
+            // A lone "<" is ordinary text.
+            out.push_str(&rest[open..]);
+            rest = "";
+            break;
+        };
+        let tag = rest[open + 1..open + close].trim().to_ascii_lowercase();
+        let name = tag
+            .trim_start_matches('/')
+            .split(|c: char| c.is_whitespace() || c == '/')
+            .next()
+            .unwrap_or("");
+        match name {
+            "br" | "p" | "div" | "tr" | "ul" | "ol" | "h1" | "h2" | "h3" => out.push('\n'),
+            "li" if !tag.starts_with('/') => out.push_str("\n- "),
+            _ => {}
+        }
+        rest = &rest[open + close + 1..];
+    }
+    out.push_str(rest);
+    let decoded = out
+        .replace("&nbsp;", " ")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&amp;", "&");
+    // Tidy: trim each line, at most one blank line in a row.
+    let mut lines: Vec<&str> = Vec::new();
+    for line in decoded.lines().map(str::trim) {
+        if line.is_empty() && lines.last().map_or(true, |last| last.is_empty()) {
+            continue;
+        }
+        lines.push(line);
+    }
+    lines.join("\n").trim().to_string()
 }
 
 /// A Zoom, Google Meet or Slack call link.
@@ -146,6 +206,7 @@ mod tests {
             organiser: None,
             attendees: vec![],
             links: vec![],
+            attachments: vec![],
         }
     }
 
@@ -169,6 +230,16 @@ mod tests {
         );
         assert_eq!(event("x", Some("  \n ")).trimmed_description(), None);
         assert_eq!(event("x", None).trimmed_description(), None);
+    }
+
+    #[test]
+    fn html_descriptions_become_plain_text() {
+        assert_eq!(
+            plain_text("<p>Agenda:</p><ul><li>Roadmap &amp; budget</li><li>Hiring</li></ul><br><br><br>See <a href=\"https://x.y/z\">the doc</a>&nbsp;first"),
+            "Agenda:\n\n- Roadmap & budget\n- Hiring\n\nSee the doc first"
+        );
+        assert_eq!(plain_text("Plain\ntext, 2 < 3"), "Plain\ntext, 2 < 3");
+        assert_eq!(plain_text("  "), "");
     }
 
     #[test]

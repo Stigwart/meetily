@@ -182,6 +182,7 @@ mod tests {
             organiser: None,
             attendees: vec![],
             links: links.iter().map(|l| l.to_string()).collect(),
+            attachments: vec![],
         }
     }
 

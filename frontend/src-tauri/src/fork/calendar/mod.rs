@@ -3,6 +3,7 @@
 
 pub mod apply;
 pub mod commands;
+pub mod details;
 pub mod google;
 pub mod keychain;
 pub mod matching;

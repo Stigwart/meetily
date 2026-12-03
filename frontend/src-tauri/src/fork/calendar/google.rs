@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use super::model::{links_in, Event, Person};
+use super::model::{links_in, Attachment, Event, Person};
 
 const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
@@ -435,6 +435,22 @@ fn parse_event(item: &Value, account: &str) -> Option<Event> {
             .filter(|p| p.name.is_some() || p.email.is_some())
             .collect(),
         links,
+        attachments: item
+            .get("attachments")
+            .and_then(Value::as_array)
+            .map(|files| {
+                files
+                    .iter()
+                    .filter_map(|file| {
+                        let url = text(file, "fileUrl")?;
+                        Some(Attachment {
+                            title: text(file, "title").unwrap_or_else(|| url.clone()),
+                            url,
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default(),
     })
 }
 
@@ -520,6 +536,7 @@ mod tests {
                 "start": { "dateTime": "2026-12-03T14:00:00+01:00" },
                 "end": { "dateTime": "2026-12-03T14:30:00+01:00" },
                 "hangoutLink": "https://meet.google.com/abc-defg-hij",
+                "attachments": [ { "title": "Q4 plan", "fileUrl": "https://docs.google.com/document/d/9", "mimeType": "application/vnd.google-apps.document" } ],
                 "conferenceData": { "entryPoints": [
                     { "entryPointType": "video", "uri": "https://meet.google.com/abc-defg-hij" },
                     { "entryPointType": "phone", "uri": "tel:+1-555-0100" }
@@ -563,6 +580,13 @@ mod tests {
         assert_eq!(
             first.conference_url(),
             Some("https://meet.google.com/abc-defg-hij")
+        );
+        assert_eq!(
+            first.attachments,
+            vec![Attachment {
+                title: "Q4 plan".into(),
+                url: "https://docs.google.com/document/d/9".into()
+            }]
         );
         assert!(events[1].all_day);
         assert!(events[2].declined);

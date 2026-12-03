@@ -389,14 +389,25 @@ pub fn start<R: Runtime>(app: &AppHandle<R>) {
     });
 }
 
-/// Calendar text for the AI summary of this meeting (decision D6). Waits for
+/// Meeting facts for the AI summary of this meeting (decision D6). Waits for
 /// a match that is still in progress.
 pub async fn summary_context(pool: &SqlitePool, meeting_id: &str) -> Option<String> {
     let _guard = tokio::time::timeout(Duration::from_secs(20), MATCH_LOCK.lock())
         .await
         .ok();
-    let row = store::get(pool, meeting_id).await.ok()??;
-    row.event.as_ref().map(apply::summary_context)
+    super::details::load(pool, meeting_id)
+        .await
+        .map(|details| super::details::llm_context(&details))
+}
+
+/// Adds the "Meeting details" section to a freshly generated summary.
+pub async fn with_details(pool: &SqlitePool, meeting_id: &str, markdown: &str) -> String {
+    match super::details::load(pool, meeting_id).await {
+        Some(details) => {
+            super::details::insert_section(markdown, &super::details::markdown_section(&details))
+        }
+        None => markdown.to_string(),
+    }
 }
 
 /// Events on the day of the meeting, for the picker on the meeting page.
@@ -543,6 +554,7 @@ mod tests {
             organiser: None,
             attendees: vec![],
             links: links.iter().map(|l| l.to_string()).collect(),
+            attachments: vec![],
         }
     }
 

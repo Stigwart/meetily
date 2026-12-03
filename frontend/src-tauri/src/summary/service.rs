@@ -581,6 +581,10 @@ impl SummaryService {
 
         match result {
             Ok(generated) => {
+                // FORK: F3 - every summary gets a "Meeting details" section, whatever the template.
+                let mut generated = generated;
+                generated.final_markdown =
+                    crate::fork::calendar::service::with_details(&pool, &meeting_id, &generated.final_markdown).await;
                 info!(
                     "✓ Successfully processed {} chunks for meeting_id: {}. Duration: {:.2}s",
                     generated.successful_chunk_count, meeting_id, duration
