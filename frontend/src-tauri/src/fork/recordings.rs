@@ -1,45 +1,53 @@
-//! FORK: makes the "recordings folder" setting actually take effect.
+//! FORK: where a recording is written while it is being made.
 //!
-//! Upstream stores `save_folder` in the recording preferences but the recorder
-//! and the audio importer always wrote to the built-in default. The chosen
-//! folder is cached here (the recorder has no app handle to read settings
-//! with) and both call sites ask [`base_folder`] instead.
+//! Recordings and imported audio are written to a working folder inside
+//! Meetnote's own data folder, so recording never depends on an external or
+//! cloud drive. When a meeting is finished the export service moves its files
+//! into the meeting's folder (see `fork::export::writer`).
 
 use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 
-static CHOSEN: RwLock<Option<PathBuf>> = RwLock::new(None);
+static WORKING: RwLock<Option<PathBuf>> = RwLock::new(None);
 
-/// Remembers the folder chosen in Settings. Call at startup and on every save.
-pub fn set_base_folder(folder: &Path) {
-    let folder = if folder.as_os_str().is_empty() {
-        None
-    } else {
-        Some(folder.to_path_buf())
-    };
-    if let Ok(mut chosen) = CHOSEN.write() {
-        *chosen = folder;
+/// Sub-folder of the app data folder that holds recordings in progress and
+/// finished ones waiting for the meetings folder to become available.
+pub const WORKING_DIR_NAME: &str = "recordings";
+
+fn set_working_folder(folder: &Path) {
+    if let Ok(mut working) = WORKING.write() {
+        *working = Some(folder.to_path_buf());
     }
 }
 
-/// Where new recordings and imported audio are stored: the chosen folder, or
-/// the built-in default if none has been chosen.
+/// The working folder, once [`init`] has run.
+pub fn working_folder() -> Option<PathBuf> {
+    WORKING.read().ok().and_then(|w| w.clone())
+}
+
+/// Where new recordings and imported audio are written. Falls back to
+/// upstream's default folder if the app data folder could not be found.
 pub fn base_folder() -> PathBuf {
-    resolve(CHOSEN.read().ok().and_then(|c| c.clone()))
+    working_folder()
+        .unwrap_or_else(crate::audio::recording_preferences::get_default_recordings_folder)
 }
 
-fn resolve(chosen: Option<PathBuf>) -> PathBuf {
-    chosen.unwrap_or_else(crate::audio::recording_preferences::get_default_recordings_folder)
-}
-
-/// Loads the saved preference into the cache at startup.
-pub async fn init<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
-    match crate::audio::recording_preferences::load_recording_preferences(app).await {
-        Ok(prefs) => {
-            log::info!("Recordings folder: {}", prefs.save_folder.display());
-            set_base_folder(&prefs.save_folder);
+/// Works out the working folder at startup (the recorder has no app handle).
+pub fn init<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    use tauri::Manager;
+    match app.path().app_data_dir() {
+        Ok(dir) => {
+            let folder = dir.join(WORKING_DIR_NAME);
+            if let Err(e) = std::fs::create_dir_all(&folder) {
+                log::warn!("Could not create the working folder: {}", e);
+            }
+            log::info!("Working folder for recordings: {}", folder.display());
+            set_working_folder(&folder);
         }
-        Err(e) => log::warn!("Could not load recordings folder, using the default: {}", e),
+        Err(e) => log::warn!(
+            "No app data folder, using the default recordings folder: {}",
+            e
+        ),
     }
 }
 
@@ -48,26 +56,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn chosen_folder_wins_and_default_is_the_fallback() {
-        let default = crate::audio::recording_preferences::get_default_recordings_folder();
-        assert_eq!(resolve(None), default);
+    fn the_working_folder_is_used_once_known() {
+        set_working_folder(Path::new("/tmp/meetnote-test-working"));
+        assert_eq!(base_folder(), PathBuf::from("/tmp/meetnote-test-working"));
         assert_eq!(
-            resolve(Some(PathBuf::from("/Volumes/Big/Calls"))),
-            PathBuf::from("/Volumes/Big/Calls")
-        );
-    }
-
-    #[test]
-    fn set_and_clear_round_trip() {
-        set_base_folder(Path::new("/tmp/meetnote-test-recordings"));
-        assert_eq!(
-            base_folder(),
-            PathBuf::from("/tmp/meetnote-test-recordings")
-        );
-        set_base_folder(Path::new(""));
-        assert_eq!(
-            base_folder(),
-            crate::audio::recording_preferences::get_default_recordings_folder()
+            working_folder(),
+            Some(PathBuf::from("/tmp/meetnote-test-working"))
         );
     }
 }

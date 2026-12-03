@@ -21,22 +21,16 @@ pub enum FolderStructure {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ExportSettings {
-    /// Master switch for automatic exports.
+    /// Master switch. Off: meetings stay in Meetnote's own data folder.
     pub enabled: bool,
-    /// Export folder (root). `meetings.jsonl` always lives here.
+    /// Meetings folder (root). Every meeting gets one folder in here;
+    /// `meetings.jsonl` always lives here.
     pub root: String,
-    /// Use different folders for summaries, transcripts and audio.
-    pub separate_folders: bool,
-    /// Only used when `separate_folders` is on. Empty means "use the root".
-    pub summaries_folder: String,
-    pub transcripts_folder: String,
-    pub audio_folder: String,
-    /// Only used when `separate_folders` is off.
+    /// Optional year / year-month folders above the meeting folders.
     pub structure: FolderStructure,
     pub export_summary: bool,
     pub export_transcript: bool,
     pub export_metadata: bool,
-    pub export_audio: bool,
     /// Update exported files when the title or summary changes.
     pub re_export_on_edit: bool,
     pub run_after_enabled: bool,
@@ -48,15 +42,10 @@ impl Default for ExportSettings {
         Self {
             enabled: true,
             root: default_root().to_string_lossy().to_string(),
-            separate_folders: false,
-            summaries_folder: String::new(),
-            transcripts_folder: String::new(),
-            audio_folder: String::new(),
             structure: FolderStructure::Flat,
             export_summary: true,
             export_transcript: true,
             export_metadata: true,
-            export_audio: false,
             re_export_on_edit: true,
             run_after_enabled: false,
             run_after_command: String::new(),
@@ -90,37 +79,16 @@ impl ExportSettings {
         expand(&self.root)
     }
 
-    /// Folder for one file type in "separate folders" mode.
-    pub fn folder_or_root(&self, folder: &str) -> PathBuf {
-        if folder.trim().is_empty() {
-            self.root_path()
-        } else {
-            expand(folder)
-        }
-    }
-
     /// Returns a description of the first problem, if any.
     pub fn validate(&self) -> Result<(), String> {
-        let mut folders = vec![("Export folder", self.root.as_str())];
-        if self.separate_folders {
-            folders.push(("Summaries folder", self.summaries_folder.as_str()));
-            folders.push(("Transcripts folder", self.transcripts_folder.as_str()));
-            folders.push(("Audio folder", self.audio_folder.as_str()));
+        if self.root.trim().is_empty() {
+            return Err("Meetings folder is not set".to_string());
         }
-        for (label, value) in folders {
-            let optional = label != "Export folder";
-            if value.trim().is_empty() {
-                if optional {
-                    continue;
-                }
-                return Err(format!("{} is not set", label));
-            }
-            if !expand(value).is_absolute() {
-                return Err(format!(
-                    "{} must be a full path (it is \"{}\")",
-                    label, value
-                ));
-            }
+        if !expand(&self.root).is_absolute() {
+            return Err(format!(
+                "Meetings folder must be a full path (it is \"{}\")",
+                self.root
+            ));
         }
         if self.run_after_enabled && self.run_after_command.trim().is_empty() {
             return Err("\"Run after export\" is on but no command is set".to_string());
@@ -174,9 +142,8 @@ mod tests {
     fn defaults_match_the_spec() {
         let s = ExportSettings::default();
         assert!(s.enabled && s.export_summary && s.export_transcript && s.export_metadata);
-        assert!(!s.export_audio, "audio copy is off by default");
         assert!(s.re_export_on_edit);
-        assert!(!s.run_after_enabled && !s.separate_folders);
+        assert!(!s.run_after_enabled);
         assert_eq!(s.structure, FolderStructure::Flat);
         assert!(s.root.ends_with("Documents/Meetings"), "{}", s.root);
         assert_eq!(s.validate(), Ok(()));
@@ -185,11 +152,14 @@ mod tests {
     #[test]
     fn missing_fields_in_a_saved_file_fall_back_to_defaults() {
         let s: ExportSettings =
-            serde_json::from_str(r#"{"root":"/Volumes/Big/Meetings","structure":"year_month"}"#)
+            serde_json::from_str(r#"{"root":"/Volumes/Big/Meetings","structure":"year_month","separate_folders":true,"export_audio":true}"#)
                 .unwrap();
         assert_eq!(s.root, "/Volumes/Big/Meetings");
         assert_eq!(s.structure, FolderStructure::YearMonth);
-        assert!(s.enabled && s.export_metadata && !s.export_audio);
+        assert!(
+            s.enabled && s.export_metadata,
+            "old removed fields are ignored"
+        );
     }
 
     #[test]
@@ -201,29 +171,19 @@ mod tests {
         assert!(s
             .validate()
             .unwrap_err()
-            .contains("Export folder is not set"));
+            .contains("Meetings folder is not set"));
         s.root = "relative/folder".into();
         assert!(s.validate().unwrap_err().contains("full path"));
         s.root = "~/Meetings".into();
         assert_eq!(s.validate(), Ok(()));
-        s.separate_folders = true;
-        s.audio_folder = "nope".into();
-        assert!(s.validate().unwrap_err().contains("Audio folder"));
-        s.audio_folder.clear();
         s.run_after_enabled = true;
         assert!(s.validate().unwrap_err().contains("Run after export"));
     }
 
     #[test]
-    fn tilde_expands_to_home_and_empty_type_folder_means_root() {
+    fn tilde_expands_to_home() {
         let home = dirs::home_dir().unwrap();
         assert_eq!(expand("~/Meetings"), home.join("Meetings"));
         assert_eq!(expand(" /a/b "), PathBuf::from("/a/b"));
-        let s = ExportSettings {
-            root: "/r".into(),
-            ..Default::default()
-        };
-        assert_eq!(s.folder_or_root(""), PathBuf::from("/r"));
-        assert_eq!(s.folder_or_root("/x"), PathBuf::from("/x"));
     }
 }

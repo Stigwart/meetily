@@ -718,7 +718,7 @@ pub fn run() {
 
             // FORK: make the chosen recordings folder take effect, and start the
             // export queue (F1). Neither can fail startup.
-            tauri::async_runtime::block_on(fork::recordings::init(&_app.handle()));
+            fork::recordings::init(_app.handle());
             fork::export::service::start(&_app.handle());
             fork::autorecord::service::start(&_app.handle()); // FORK: F2
             fork::calendar::service::start(&_app.handle()); // FORK: F3

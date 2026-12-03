@@ -2,6 +2,7 @@
 //! that merges from upstream Meetily stay small. See `docs/fork/`.
 
 pub mod autorecord;
+pub mod autosummary;
 pub mod calendar;
 pub mod commands;
 pub mod db_backup;
@@ -11,6 +12,7 @@ pub mod legacy_import;
 pub mod notices;
 pub mod recordings;
 pub mod sqlite_snapshot;
+pub mod templates;
 
 use std::path::Path;
 use std::sync::OnceLock;

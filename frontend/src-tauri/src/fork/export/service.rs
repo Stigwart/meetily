@@ -1,7 +1,9 @@
-//! FORK: decides when a meeting is exported, runs the export, and looks after
-//! the retry queue, the "run after export" command and the backfill.
+//! FORK: decides when a meeting's folder is written or updated, does it, and
+//! looks after the retry queue, the "run after export" command, moving older
+//! meetings into the current layout, and the Trash on delete.
 
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -16,7 +18,7 @@ use tauri_plugin_notification::NotificationExt;
 use super::gather;
 use super::settings::{self, ExportSettings};
 use super::store::{self, STATUS_FAILED, STATUS_QUEUED, STATUS_SCHEDULED};
-use super::writer::{self, ExportError, Written};
+use super::writer::{self, Existing, ExportError, Written};
 use crate::state::AppState;
 
 /// Frontend event sent after every export attempt.
@@ -24,11 +26,6 @@ pub const EVENT_EXPORT: &str = "fork-export";
 /// Frontend event sent while "Export all past meetings" runs.
 pub const EVENT_BACKFILL: &str = "fork-export-backfill";
 
-/// How long a new meeting waits for a summary to start before it is exported without one.
-const GRACE: Duration = Duration::from_secs(120);
-/// How long a running summary is waited for before the meeting is exported without it.
-const MAX_SUMMARY_WAIT: Duration = Duration::from_secs(30 * 60);
-const SUMMARY_POLL: Duration = Duration::from_secs(20);
 /// Several quick edits become one re-export.
 const EDIT_DEBOUNCE: Duration = Duration::from_secs(5);
 const WATCH_INTERVAL: Duration = Duration::from_secs(30);
@@ -64,11 +61,22 @@ struct ExportEvent {
     path: Option<String>,
 }
 
-/// Exports one meeting with the given settings and records the result.
-/// Has no UI side effects, so it can be tested without the app.
+/// The folder a meeting was put in by its last export, from its index line.
+fn previous_dir(meta: &store::Meta, root: &Path) -> Option<PathBuf> {
+    meta.exported_at.as_ref()?;
+    let line = serde_json::from_str::<Value>(meta.export_index_line.as_deref()?).ok()?;
+    let dir = line["paths"]["dir"].as_str()?;
+    Some(root.join(dir))
+}
+
+/// Writes or updates one meeting's folder with the given settings and records
+/// the result. `working_dir` is Meetnote's own recordings folder: a recording
+/// in it is moved into the meeting folder. Has no UI side effects, so it can
+/// be tested without the app.
 pub async fn export_core(
     pool: &SqlitePool,
     settings: &ExportSettings,
+    working_dir: Option<&Path>,
     meeting_id: &str,
 ) -> Outcome {
     let _guard = EXPORT_LOCK.lock().await;
@@ -82,14 +90,18 @@ pub async fn export_core(
         }
     };
     let title = doc.title.clone();
-    let stored_name = meta.export_base_name.clone();
     let task_settings = settings.clone();
+    let had_recording = doc.recording_dir.is_some();
+    let existing = Existing {
+        previous_dir: previous_dir(&meta, &settings.root_path()),
+        working_dir: working_dir.map(Path::to_path_buf),
+    };
     let result = tokio::task::spawn_blocking(move || {
         writer::check_destinations(&task_settings)?;
-        // The name is fixed at the first export and never changes afterwards.
+        // The folder is named after the title and follows it when it changes.
         let base_name =
-            stored_name.unwrap_or_else(|| writer::choose_base_name(&doc, &task_settings));
-        let written = writer::write_export(&doc, &task_settings, &base_name)?;
+            writer::choose_base_name(&doc, &task_settings, existing.previous_dir.as_deref());
+        let written = writer::write_export(&doc, &task_settings, &base_name, &existing)?;
         writer::append_index(&task_settings.root_path(), &written.index_line)?;
         Ok::<Written, ExportError>(written)
     })
@@ -104,6 +116,17 @@ pub async fn export_core(
     match result {
         Ok(written) => {
             let line = written.index_line.to_string();
+            // The app plays audio and re-transcribes from here from now on.
+            if had_recording || written.audio.is_some() {
+                let raw = written.raw_dir.to_string_lossy().to_string();
+                if let Err(e) = store::set_folder_path(pool, meeting_id, &raw).await {
+                    log::error!(
+                        "Moved meeting {} but could not record where: {}",
+                        meeting_id,
+                        e
+                    );
+                }
+            }
             if let Err(e) = store::set_exported(pool, meeting_id, &written.base_name, &line).await {
                 log::error!(
                     "Exported meeting {} but could not record it: {}",
@@ -158,7 +181,8 @@ pub async fn export_now<R: Runtime>(
         return None;
     }
     let pool = app_pool(app)?;
-    let outcome = export_core(&pool, &settings, meeting_id).await;
+    let working = crate::fork::recordings::working_folder();
+    let outcome = export_core(&pool, &settings, working.as_deref(), meeting_id).await;
     let event = match &outcome {
         Outcome::Exported { written, title } => {
             log::info!(
@@ -185,8 +209,8 @@ pub async fn export_now<R: Runtime>(
             if !quiet && due {
                 notify(
                     app,
-                    "Export folder unavailable",
-                    &format!("{} The meeting is safe in Meetnote and will be exported when the folder is back.", message),
+                    "Meetings folder unavailable",
+                    &format!("{} The meeting is safe in Meetnote and will be moved there when the folder is back.", message),
                 );
             }
             Some(ExportEvent {
@@ -289,31 +313,6 @@ async fn run_after(command: &str, meeting_id: &str, title: &str, written: &Writt
     }
 }
 
-#[derive(Debug, PartialEq)]
-enum FirstExport {
-    /// Already exported, attempted, or deleted: the timer has nothing to do.
-    Done,
-    WaitForSummary,
-    ExportNow,
-}
-
-async fn first_export_state(pool: &SqlitePool, meeting_id: &str) -> FirstExport {
-    match store::get(pool, meeting_id).await {
-        Ok(Some(meta)) if meta.export_status == STATUS_SCHEDULED && meta.deleted_at.is_none() => {}
-        _ => return FirstExport::Done,
-    }
-    let status: Option<(String,)> =
-        sqlx::query_as("SELECT status FROM summary_processes WHERE meeting_id = ?")
-            .bind(meeting_id)
-            .fetch_optional(pool)
-            .await
-            .unwrap_or(None);
-    match status.map(|s| s.0.to_lowercase()).as_deref() {
-        Some("pending") | Some("processing") => FirstExport::WaitForSummary,
-        _ => FirstExport::ExportNow,
-    }
-}
-
 /// Remembers that auto-record made this meeting, and from which kind of call.
 pub async fn label_auto_recorded<R: Runtime>(app: &AppHandle<R>, meeting_id: &str, source: String) {
     {
@@ -333,9 +332,16 @@ pub async fn label_auto_recorded<R: Runtime>(app: &AppHandle<R>, meeting_id: &st
     }
 }
 
-/// A meeting was saved (recording finished or audio imported). It is exported
-/// when its summary completes; this timer covers "no summary" and "summary failed".
-pub fn meeting_saved<R: Runtime>(app: &AppHandle<R>, meeting_id: &str) {
+/// A meeting was saved (recording finished or audio imported): its folder is
+/// written straight away. `before` runs first (labelling, calendar match) so
+/// the folder gets its final name where possible. The summary is added to the
+/// folder when it completes.
+pub fn meeting_saved<R, F, Fut>(app: &AppHandle<R>, meeting_id: &str, before: F)
+where
+    R: Runtime,
+    F: FnOnce(AppHandle<R>, String) -> Fut + Send + 'static,
+    Fut: std::future::Future<Output = ()> + Send,
+{
     let app = app.clone();
     let meeting_id = meeting_id.to_string();
     tauri::async_runtime::spawn(async move {
@@ -343,18 +349,9 @@ pub fn meeting_saved<R: Runtime>(app: &AppHandle<R>, meeting_id: &str) {
         if let Err(e) = store::schedule_if_new(&pool, &meeting_id).await {
             log::error!("Could not schedule export of meeting {}: {}", meeting_id, e);
         }
-        tokio::time::sleep(GRACE).await;
-        let give_up = Instant::now() + MAX_SUMMARY_WAIT;
-        loop {
-            match first_export_state(&pool, &meeting_id).await {
-                FirstExport::Done => return,
-                FirstExport::WaitForSummary if Instant::now() < give_up => {
-                    tokio::time::sleep(SUMMARY_POLL).await
-                }
-                _ => break,
-            }
-        }
+        before(app.clone(), meeting_id.clone()).await;
         export_now(&app, &meeting_id, false).await;
+        crate::fork::autosummary::meeting_saved(&app, &meeting_id).await;
     });
 }
 
@@ -438,14 +435,73 @@ fn deleted_line(last_line: &str) -> Option<Value> {
     Some(line)
 }
 
-/// A meeting was deleted in the app. Its exported files are left alone; the
-/// index gets a line saying it was deleted.
-pub fn meeting_deleted<R: Runtime>(app: &AppHandle<R>, meeting_id: &str) {
+/// Which folder to put in the Trash when a meeting is deleted: its meeting
+/// folder, or its recording if that is still in the working folder. Folders
+/// made by older versions (outside both) are left alone.
+fn folder_to_trash(folder_path: Option<&str>, working_dir: Option<&Path>) -> Option<PathBuf> {
+    let folder = PathBuf::from(folder_path.filter(|p| !p.trim().is_empty())?);
+    if folder
+        .file_name()
+        .map(|n| n == writer::RAW_DIR)
+        .unwrap_or(false)
+    {
+        return folder.parent().map(Path::to_path_buf);
+    }
+    let inside_working = working_dir
+        .map(|w| folder.starts_with(w) && folder != w)
+        .unwrap_or(false);
+    inside_working.then_some(folder)
+}
+
+fn move_to_trash(folder: &Path) -> Result<(), String> {
+    if !folder.exists() {
+        return Ok(());
+    }
+    #[allow(unused_mut)]
+    let mut context = trash::TrashContext::default();
+    #[cfg(target_os = "macos")]
+    {
+        use trash::macos::{DeleteMethod, TrashContextExtMacos};
+        // The default asks Finder, which needs an Automation permission.
+        context.set_delete_method(DeleteMethod::NsFileManager);
+    }
+    context.delete(folder).map_err(|e| e.to_string())
+}
+
+/// A meeting was deleted in the app. Its folder goes to the Trash and the
+/// index gets a line saying it was deleted. `folder_path` is the meeting's
+/// recording folder as it was just before the deletion.
+pub fn meeting_deleted<R: Runtime>(
+    app: &AppHandle<R>,
+    meeting_id: &str,
+    folder_path: Option<String>,
+) {
     let app = app.clone();
     let meeting_id = meeting_id.to_string();
     tauri::async_runtime::spawn(async move {
         let Some(pool) = app_pool(&app) else { return };
         let _guard = EXPORT_LOCK.lock().await;
+        let working = crate::fork::recordings::working_folder();
+        if let Some(folder) = folder_to_trash(folder_path.as_deref(), working.as_deref()) {
+            let shown = folder.clone();
+            let result = tokio::task::spawn_blocking(move || move_to_trash(&folder))
+                .await
+                .unwrap_or_else(|e| Err(e.to_string()));
+            match result {
+                Ok(()) => log::info!("Moved the folder of meeting {} to the Trash", meeting_id),
+                Err(e) => {
+                    log::error!("Could not move {} to the Trash: {}", shown.display(), e);
+                    notify(
+                        &app,
+                        "Meeting folder not removed",
+                        &format!(
+                            "The meeting was deleted, but its folder could not be moved to the Trash: {}",
+                            shown.display()
+                        ),
+                    );
+                }
+            }
+        }
         let Ok(Some(meta)) = store::get(&pool, &meeting_id).await else {
             return;
         };
@@ -464,14 +520,14 @@ pub fn meeting_deleted<R: Runtime>(app: &AppHandle<R>, meeting_id: &str) {
                     writer::append_index(&root, &line)
                 } else {
                     Err(ExportError::Unavailable(
-                        "export folder not available".to_string(),
+                        "meetings folder not available".to_string(),
                     ))
                 }
             })
             .await;
             if !matches!(result, Ok(Ok(()))) {
                 log::warn!(
-                    "Could not note the deletion of meeting {} in the export index",
+                    "Could not note the deletion of meeting {} in the index",
                     meeting_id
                 );
             }
@@ -522,6 +578,10 @@ pub fn start<R: Runtime>(app: &AppHandle<R>) {
                     if n > 0 {
                         log::info!("Exported {} meeting(s) left over from the last run", n);
                     }
+                    let moved = migrate_old_layout(&app).await;
+                    if moved > 0 {
+                        log::info!("Moved {} meeting(s) into the one-folder layout", moved);
+                    }
                 } else if settings.enabled {
                     let queued = store::ids_with_status(&pool, &[STATUS_QUEUED])
                         .await
@@ -552,6 +612,23 @@ pub fn start<R: Runtime>(app: &AppHandle<R>) {
             tokio::time::sleep(WATCH_INTERVAL).await;
         }
     });
+}
+
+/// Brings meetings saved by older versions into the one-folder-per-meeting
+/// layout. Their old recording folders are copied, not removed. Stops at the
+/// first "destination unavailable"; whatever is left is tried at next launch.
+pub async fn migrate_old_layout<R: Runtime>(app: &AppHandle<R>) -> usize {
+    let Some(pool) = app_pool(app) else { return 0 };
+    let ids = store::ids_in_old_layout(&pool).await.unwrap_or_default();
+    let mut moved = 0;
+    for id in ids {
+        match export_now(app, &id, true).await {
+            Some(Outcome::Exported { .. }) => moved += 1,
+            Some(Outcome::Queued(_)) | None => break,
+            _ => {}
+        }
+    }
+    moved
 }
 
 #[derive(Debug, Clone, Default, Serialize, PartialEq)]
@@ -664,23 +741,49 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn exports_then_updates_in_place_keeping_the_folder_name() {
+    async fn the_folder_follows_the_title_and_the_recording_moves_in() {
         let pool = pool().await;
-        let root = tempfile::tempdir().unwrap();
-        let settings = settings_for(root.path());
-        meeting(&pool, "m1", "Weekly sync").await;
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("Meetings");
+        let working = tmp.path().join("working");
+        let recording = working.join("Meeting 1");
+        std::fs::create_dir_all(&recording).unwrap();
+        std::fs::write(recording.join("audio.mp4"), b"audio").unwrap();
+        let settings = settings_for(&root);
+        insert_meeting(
+            &pool,
+            "m1",
+            "Weekly sync",
+            "2026-12-03T14:35:00+00:00",
+            Some(recording.to_string_lossy().as_ref()),
+        )
+        .await;
+        insert_segment(&pool, "m1", 1, "Hello there", Some(0.0), Some(1800.0)).await;
 
-        let first = exported(export_core(&pool, &settings, "m1").await);
+        let first = exported(export_core(&pool, &settings, Some(&working), "m1").await);
+        assert!(
+            first.base_name.ends_with(" Weekly sync"),
+            "{}",
+            first.base_name
+        );
         assert!(first.meeting_dir.ends_with(&first.base_name));
-        assert!(first.base_name.ends_with(" - Weekly sync"));
         assert!(first.summary.is_none(), "no summary yet");
+        assert!(first.raw_dir.join("audio.mp4").is_file());
+        assert!(!recording.exists(), "moved out of the working folder");
+        let folder: (Option<String>,) =
+            sqlx::query_as("SELECT folder_path FROM meetings WHERE id = 'm1'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(
+            folder.0.as_deref(),
+            Some(first.raw_dir.to_string_lossy().as_ref()),
+            "the app now reads the recording from raw/"
+        );
         let meta = store::get(&pool, "m1").await.unwrap().unwrap();
         assert_eq!(meta.export_status, store::STATUS_EXPORTED);
-        assert_eq!(
-            meta.export_base_name.as_deref(),
-            Some(first.base_name.as_str())
-        );
         assert!(!had_summary_export(Some(&meta)));
+        assert!(store::ids_in_old_layout(&pool).await.unwrap().is_empty());
 
         // The summary arrives and the title changes.
         insert_summary(
@@ -694,25 +797,66 @@ mod tests {
             .execute(&pool)
             .await
             .unwrap();
-        let second = exported(export_core(&pool, &settings, "m1").await);
+        let second = exported(export_core(&pool, &settings, Some(&working), "m1").await);
 
-        assert_eq!(
-            second.meeting_dir, first.meeting_dir,
-            "folder name must not change"
-        );
+        assert!(second.base_name.ends_with(" Renamed"));
+        assert!(!first.meeting_dir.exists(), "the folder was renamed");
+        assert!(second.raw_dir.join("audio.mp4").is_file());
         let summary = std::fs::read_to_string(second.summary.unwrap()).unwrap();
         assert!(summary.contains("Decisions made"));
         assert!(summary.contains("Renamed"));
-        let lines = index_lines(root.path());
+        let folder: (Option<String>,) =
+            sqlx::query_as("SELECT folder_path FROM meetings WHERE id = 'm1'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(
+            folder.0.as_deref(),
+            Some(second.raw_dir.to_string_lossy().as_ref())
+        );
+        let lines = index_lines(&root);
         assert_eq!(lines.len(), 2);
-        assert_eq!(lines[0]["id"], "m1");
         assert_eq!(lines[1]["title"], "Renamed");
-        assert_eq!(lines[1]["paths"]["dir"], lines[0]["paths"]["dir"]);
+        assert_ne!(lines[1]["paths"]["dir"], lines[0]["paths"]["dir"]);
         let meta = store::get(&pool, "m1").await.unwrap().unwrap();
         assert!(had_summary_export(Some(&meta)));
         // Only one meeting folder (plus the index) exists.
-        let entries: Vec<_> = std::fs::read_dir(root.path()).unwrap().flatten().collect();
+        let entries: Vec<_> = std::fs::read_dir(&root).unwrap().flatten().collect();
         assert_eq!(entries.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn meetings_from_older_versions_are_listed_for_the_move() {
+        let pool = pool().await;
+        let root = tempfile::tempdir().unwrap();
+        meeting(&pool, "old", "Old one").await;
+        assert_eq!(store::ids_in_old_layout(&pool).await.unwrap(), vec!["old"]);
+        exported(export_core(&pool, &settings_for(root.path()), None, "old").await);
+        assert!(store::ids_in_old_layout(&pool).await.unwrap().is_empty());
+    }
+
+    #[test]
+    fn only_meetnotes_own_folders_go_to_the_trash() {
+        let working = Path::new("/data/recordings");
+        assert_eq!(
+            folder_to_trash(Some("/Meetings/031226 1405 Sync/raw"), Some(working)),
+            Some(PathBuf::from("/Meetings/031226 1405 Sync"))
+        );
+        assert_eq!(
+            folder_to_trash(Some("/data/recordings/Meeting 1"), Some(working)),
+            Some(PathBuf::from("/data/recordings/Meeting 1"))
+        );
+        assert_eq!(
+            folder_to_trash(Some("/data/recordings"), Some(working)),
+            None
+        );
+        assert_eq!(
+            folder_to_trash(Some("/Users/me/Movies/Meetnote/Meeting 1"), Some(working)),
+            None,
+            "older versions' folders are left alone"
+        );
+        assert_eq!(folder_to_trash(Some(" "), Some(working)), None);
+        assert_eq!(folder_to_trash(None, Some(working)), None);
     }
 
     #[tokio::test]
@@ -724,7 +868,7 @@ mod tests {
         let settings = settings_for(&root);
         meeting(&pool, "m1", "Weekly sync").await;
 
-        let outcome = export_core(&pool, &settings, "m1").await;
+        let outcome = export_core(&pool, &settings, None, "m1").await;
         assert!(matches!(outcome, Outcome::Queued(_)), "got {:?}", outcome);
         assert_eq!(
             store::ids_with_status(&pool, &[STATUS_QUEUED])
@@ -738,7 +882,7 @@ mod tests {
         );
 
         std::fs::create_dir_all(&root).unwrap();
-        let written = exported(export_core(&pool, &settings, "m1").await);
+        let written = exported(export_core(&pool, &settings, None, "m1").await);
         assert!(written.transcript.unwrap().is_file());
         assert!(store::ids_with_status(&pool, &[STATUS_QUEUED])
             .await
@@ -755,12 +899,12 @@ mod tests {
         meeting(&pool, "m1", "Standup").await;
         meeting(&pool, "m2", "Standup").await;
 
-        let a = exported(export_core(&pool, &settings, "m1").await);
-        let b = exported(export_core(&pool, &settings, "m2").await);
+        let a = exported(export_core(&pool, &settings, None, "m1").await);
+        let b = exported(export_core(&pool, &settings, None, "m2").await);
         assert_ne!(a.meeting_dir, b.meeting_dir);
         assert!(b.base_name.ends_with("(2)"));
         // Re-exporting the first keeps its own folder.
-        let again = exported(export_core(&pool, &settings, "m1").await);
+        let again = exported(export_core(&pool, &settings, None, "m1").await);
         assert_eq!(again.meeting_dir, a.meeting_dir);
     }
 
@@ -768,38 +912,9 @@ mod tests {
     async fn missing_meeting_is_skipped() {
         let pool = pool().await;
         let root = tempfile::tempdir().unwrap();
-        let outcome = export_core(&pool, &settings_for(root.path()), "gone").await;
+        let outcome = export_core(&pool, &settings_for(root.path()), None, "gone").await;
         assert!(matches!(outcome, Outcome::Skipped(_)));
         assert!(index_lines(root.path()).is_empty());
-    }
-
-    #[tokio::test]
-    async fn first_export_waits_only_while_a_summary_is_running() {
-        let pool = pool().await;
-        meeting(&pool, "m1", "A").await;
-        assert_eq!(
-            first_export_state(&pool, "m1").await,
-            FirstExport::Done,
-            "never scheduled"
-        );
-        store::schedule_if_new(&pool, "m1").await.unwrap();
-        assert_eq!(
-            first_export_state(&pool, "m1").await,
-            FirstExport::ExportNow,
-            "no summary requested"
-        );
-        insert_summary(&pool, "m1", "PENDING", None).await;
-        assert_eq!(
-            first_export_state(&pool, "m1").await,
-            FirstExport::WaitForSummary
-        );
-        insert_summary(&pool, "m1", "failed", None).await;
-        assert_eq!(
-            first_export_state(&pool, "m1").await,
-            FirstExport::ExportNow
-        );
-        store::set_exported(&pool, "m1", "x", "{}").await.unwrap();
-        assert_eq!(first_export_state(&pool, "m1").await, FirstExport::Done);
     }
 
     #[test]
@@ -846,6 +961,7 @@ mod tests {
         let written = Written {
             base_name: "2026-12-03 1435 - A".to_string(),
             meeting_dir: dir.path().join("2026-12-03 1435 - A"),
+            raw_dir: dir.path().join("2026-12-03 1435 - A").join("raw"),
             summary: None,
             transcript: None,
             metadata: Some(dir.path().join("2026-12-03 1435 - A").join("meeting.json")),
@@ -885,6 +1001,7 @@ mod tests {
         let written = Written {
             base_name: String::new(),
             meeting_dir: std::env::temp_dir(),
+            raw_dir: std::env::temp_dir(),
             summary: None,
             transcript: None,
             metadata: None,

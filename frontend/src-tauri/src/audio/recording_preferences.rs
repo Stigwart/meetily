@@ -405,9 +405,6 @@ pub async fn save_recording_preferences<R: Runtime>(
     // Ensure the directory exists
     ensure_recordings_directory(&preferences.save_folder)?;
 
-    // FORK: make the recorder use the chosen folder from now on.
-    crate::fork::recordings::set_base_folder(&preferences.save_folder);
-
     Ok(())
 }
 

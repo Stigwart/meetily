@@ -1,9 +1,6 @@
-//! FORK: writes an export to disk safely.
-//!
-//! Nothing is written directly under its final name: a meeting folder is built
-//! as `.<name>.tmp` next to its destination and renamed into place, and single
-//! files are written as `.<name>.tmp` and renamed. Tools watching the export
-//! folder therefore never see half-written files.
+//! FORK: puts a meeting's files into its own folder (`<root>/<ddmmyy hhmm
+//! Title>/`), safely. Every file is written as `.<name>.tmp` and renamed into
+//! place, so tools watching the folder never see half-written files.
 
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
@@ -33,11 +30,16 @@ impl std::fmt::Display for ExportError {
     }
 }
 
+/// Sub-folder of a meeting folder holding the recording's own files.
+pub const RAW_DIR: &str = "raw";
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Written {
     pub base_name: String,
-    /// The meeting's own folder, or the export root in "separate folders" mode.
+    /// The meeting's own folder.
     pub meeting_dir: PathBuf,
+    /// `<meeting folder>/raw`: audio, the app's recording files, `meeting.json`.
+    pub raw_dir: PathBuf,
     pub summary: Option<PathBuf>,
     pub transcript: Option<PathBuf>,
     pub metadata: Option<PathBuf>,
@@ -46,48 +48,27 @@ pub struct Written {
     pub index_line: Value,
 }
 
-/// Where each file of one meeting goes.
-struct Layout {
-    /// `Some` in single-folder mode.
-    meeting_dir: Option<PathBuf>,
-    summary: PathBuf,
-    transcript: PathBuf,
-    metadata: PathBuf,
-    audio_dir: PathBuf,
-    audio_stem: String,
+/// Where a meeting's files are before this export.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Existing {
+    /// The meeting's folder from its last export, if it had one. Renamed when
+    /// the title has changed since.
+    pub previous_dir: Option<PathBuf>,
+    /// Meetnote's working folder. A recording inside it is moved into the
+    /// meeting folder; a recording anywhere else (older versions' folders) is
+    /// copied and the original is left alone.
+    pub working_dir: Option<PathBuf>,
 }
 
-fn layout(doc: &MeetingDoc, settings: &ExportSettings, base_name: &str) -> Layout {
-    let root = settings.root_path();
-    if settings.separate_folders {
-        Layout {
-            meeting_dir: None,
-            summary: settings
-                .folder_or_root(&settings.summaries_folder)
-                .join(format!("{} - summary.md", base_name)),
-            transcript: settings
-                .folder_or_root(&settings.transcripts_folder)
-                .join(format!("{} - transcript.md", base_name)),
-            metadata: root.join(format!("{} - meeting.json", base_name)),
-            audio_dir: settings.folder_or_root(&settings.audio_folder),
-            audio_stem: format!("{} - audio", base_name),
-        }
-    } else {
-        let dir = root
-            .join(naming::structure_subdir(
-                settings.structure,
-                doc.start.naive_local(),
-            ))
-            .join(base_name);
-        Layout {
-            summary: dir.join("summary.md"),
-            transcript: dir.join("transcript.md"),
-            metadata: dir.join("meeting.json"),
-            audio_dir: dir.clone(),
-            audio_stem: "audio".to_string(),
-            meeting_dir: Some(dir),
-        }
-    }
+/// The folder one meeting lives in: `<root>/[<year>/[<month>/]]<base name>`.
+pub fn meeting_dir(doc: &MeetingDoc, settings: &ExportSettings, base_name: &str) -> PathBuf {
+    settings
+        .root_path()
+        .join(naming::structure_subdir(
+            settings.structure,
+            doc.start.naive_local(),
+        ))
+        .join(base_name)
 }
 
 /// A destination folder is usable if it exists, or if its parent exists and it
@@ -122,45 +103,31 @@ fn ensure_destination(dir: &Path, label: &str) -> Result<(), ExportError> {
     })
 }
 
-/// Checks every destination folder the current settings need.
+/// Checks that the meetings folder can be used.
 pub fn check_destinations(settings: &ExportSettings) -> Result<(), ExportError> {
-    ensure_destination(&settings.root_path(), "The export folder")?;
-    if settings.separate_folders {
-        ensure_destination(
-            &settings.folder_or_root(&settings.summaries_folder),
-            "The summaries folder",
-        )?;
-        ensure_destination(
-            &settings.folder_or_root(&settings.transcripts_folder),
-            "The transcripts folder",
-        )?;
-        if settings.export_audio {
-            ensure_destination(
-                &settings.folder_or_root(&settings.audio_folder),
-                "The audio folder",
-            )?;
-        }
-    }
-    Ok(())
+    ensure_destination(&settings.root_path(), "The meetings folder")
 }
 
 fn io_unavailable(what: &Path, e: std::io::Error) -> ExportError {
     ExportError::Unavailable(format!("Could not write {}: {}", what.display(), e))
 }
 
-/// Picks the name for a meeting's first export: the plain name, or ` (2)`,
-/// ` (3)`... if another meeting already uses it. A name already holding this
-/// same meeting (e.g. after reinstalling) is reused.
-pub fn choose_base_name(doc: &MeetingDoc, settings: &ExportSettings) -> String {
+/// Picks the folder name for a meeting: the plain name, or ` (2)`, ` (3)`...
+/// if another meeting already uses it. A folder already holding this same
+/// meeting is reused.
+pub fn choose_base_name(
+    doc: &MeetingDoc,
+    settings: &ExportSettings,
+    previous_dir: Option<&Path>,
+) -> String {
     let base = naming::base_name(doc.start.naive_local(), &doc.title);
     for attempt in 1..=999 {
         let candidate = naming::with_suffix(&base, attempt);
-        let l = layout(doc, settings, &candidate);
-        let taken = match &l.meeting_dir {
-            Some(dir) => dir.exists(),
-            None => l.summary.exists() || l.transcript.exists() || l.metadata.exists(),
-        };
-        if !taken || metadata_belongs_to(&l.metadata, &doc.meeting_id) {
+        let dir = meeting_dir(doc, settings, &candidate);
+        let ours = previous_dir == Some(dir.as_path())
+            || metadata_belongs_to(&dir.join(RAW_DIR).join("meeting.json"), &doc.meeting_id)
+            || metadata_belongs_to(&dir.join("meeting.json"), &doc.meeting_id);
+        if !dir.exists() || ours {
             return candidate;
         }
     }
@@ -198,14 +165,6 @@ pub fn relative_ref(from_dir: &Path, to: &Path) -> String {
     out.to_string_lossy().to_string()
 }
 
-fn audio_extension(source: &Path) -> String {
-    source
-        .extension()
-        .map(|e| e.to_string_lossy().to_lowercase())
-        .filter(|e| !e.is_empty())
-        .unwrap_or_else(|| "mp4".to_string())
-}
-
 fn same_size(a: &Path, b: &Path) -> bool {
     match (std::fs::metadata(a), std::fs::metadata(b)) {
         (Ok(a), Ok(b)) => a.len() == b.len(),
@@ -213,14 +172,22 @@ fn same_size(a: &Path, b: &Path) -> bool {
     }
 }
 
-/// Writes `bytes` to `dest` via a hidden temporary file in the same folder.
-fn write_file_atomically(dest: &Path, bytes: &[u8]) -> Result<(), ExportError> {
+fn tmp_name(dest: &Path) -> PathBuf {
     let name = dest
         .file_name()
         .map(|n| n.to_string_lossy().to_string())
         .unwrap_or_default();
-    let tmp = dest.with_file_name(format!(".{}.tmp", name));
-    std::fs::write(&tmp, bytes).map_err(|e| io_unavailable(dest, e))?;
+    dest.with_file_name(format!(".{}.tmp", name))
+}
+
+/// Writes `bytes` to `dest` via a hidden temporary file in the same folder,
+/// so tools watching the folder never see a half-written file.
+fn write_file_atomically(dest: &Path, bytes: &[u8]) -> Result<(), ExportError> {
+    let tmp = tmp_name(dest);
+    std::fs::write(&tmp, bytes).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        io_unavailable(dest, e)
+    })?;
     std::fs::rename(&tmp, dest).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
         io_unavailable(dest, e)
@@ -228,11 +195,7 @@ fn write_file_atomically(dest: &Path, bytes: &[u8]) -> Result<(), ExportError> {
 }
 
 fn copy_file_atomically(source: &Path, dest: &Path) -> Result<(), ExportError> {
-    let name = dest
-        .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_default();
-    let tmp = dest.with_file_name(format!(".{}.tmp", name));
+    let tmp = tmp_name(dest);
     std::fs::copy(source, &tmp).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
         io_unavailable(dest, e)
@@ -243,16 +206,146 @@ fn copy_file_atomically(source: &Path, dest: &Path) -> Result<(), ExportError> {
     })
 }
 
-/// Writes one meeting according to the settings and returns what was written.
+/// Moves one file. A plain rename when both are on the same disk; otherwise
+/// copy, check the size, then remove the original.
+fn move_file(source: &Path, dest: &Path) -> Result<(), ExportError> {
+    if std::fs::rename(source, dest).is_ok() {
+        return Ok(());
+    }
+    copy_file_atomically(source, dest)?;
+    if !same_size(source, dest) {
+        return Err(ExportError::Unavailable(format!(
+            "Could not move {}: the copy is incomplete",
+            source.display()
+        )));
+    }
+    std::fs::remove_file(source).map_err(|e| io_unavailable(source, e))
+}
+
+fn move_dir(source: &Path, dest: &Path) -> Result<(), ExportError> {
+    if std::fs::rename(source, dest).is_ok() {
+        return Ok(());
+    }
+    std::fs::create_dir_all(dest).map_err(|e| io_unavailable(dest, e))?;
+    for entry in std::fs::read_dir(source).map_err(|e| io_unavailable(source, e))? {
+        let entry = entry.map_err(|e| io_unavailable(source, e))?;
+        let to = dest.join(entry.file_name());
+        if entry.path().is_dir() {
+            move_dir(&entry.path(), &to)?;
+        } else {
+            move_file(&entry.path(), &to)?;
+        }
+    }
+    std::fs::remove_dir(source).map_err(|e| io_unavailable(source, e))
+}
+
+/// True if the recording in `source` belongs to Meetnote's current layout and
+/// should be moved rather than copied.
+fn should_move(source: &Path, working_dir: Option<&Path>) -> bool {
+    working_dir.map(|w| source.starts_with(w)).unwrap_or(false)
+        || source.file_name().map(|n| n == RAW_DIR).unwrap_or(false)
+}
+
+/// Brings the recording's own files (audio, `metadata.json`,
+/// `transcripts.json`...) into `raw`.
+fn transfer_recording(source: &Path, raw: &Path, moving: bool) -> Result<(), ExportError> {
+    if source == raw || !source.is_dir() {
+        return Ok(());
+    }
+    for entry in std::fs::read_dir(source).map_err(|e| io_unavailable(source, e))? {
+        let entry = entry.map_err(|e| io_unavailable(source, e))?;
+        let from = entry.path();
+        let to = raw.join(entry.file_name());
+        if entry.file_name().to_string_lossy().ends_with(".tmp") {
+            continue;
+        }
+        match (moving, from.is_dir()) {
+            (true, true) => move_dir(&from, &to)?,
+            (true, false) => move_file(&from, &to)?,
+            (false, true) => {}
+            (false, false) => {
+                if !same_size(&from, &to) {
+                    copy_file_atomically(&from, &to)?;
+                }
+            }
+        }
+    }
+    if moving {
+        let _ = std::fs::remove_dir(source);
+        // A recording that came out of another meeting folder (the meetings
+        // folder was changed): clear what is left of the old folder.
+        if let Some(old) = source.parent().filter(|_| should_move(source, None)) {
+            if Some(old) != raw.parent() {
+                let _ = std::fs::remove_file(old.join("summary.md"));
+                let _ = std::fs::remove_file(old.join("transcript.md"));
+                let _ = std::fs::remove_dir(old);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The recording's audio file inside `raw`: any `audio.*`.
+fn find_audio(raw: &Path) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = std::fs::read_dir(raw)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_file() && p.file_stem().map(|s| s == "audio").unwrap_or(false))
+        .collect();
+    candidates.sort();
+    candidates.into_iter().next()
+}
+
+/// Puts one meeting into its folder and returns what is there.
+///
+/// ```text
+/// <root>/<ddmmyy hhmm Title>/
+///     raw/            audio.mp4, metadata.json, transcripts.json, meeting.json
+///     transcript.md
+///     summary.md
+/// ```
+///
 /// Does not touch `meetings.jsonl`; call [`append_index`] with the result.
 pub fn write_export(
     doc: &MeetingDoc,
     settings: &ExportSettings,
     base_name: &str,
+    existing: &Existing,
 ) -> Result<Written, ExportError> {
     check_destinations(settings)?;
     let root = settings.root_path();
-    let l = layout(doc, settings, base_name);
+    let dir = meeting_dir(doc, settings, base_name);
+    let raw = dir.join(RAW_DIR);
+    let parent = dir.parent().map(Path::to_path_buf).unwrap_or_default();
+    std::fs::create_dir_all(&parent).map_err(|e| io_unavailable(&parent, e))?;
+
+    // The title changed since the last export: the folder follows it.
+    let mut recording_dir = doc.recording_dir.clone();
+    if let Some(previous) = existing.previous_dir.as_deref() {
+        if previous != dir && previous.is_dir() && !dir.exists() {
+            std::fs::rename(previous, &dir).map_err(|e| io_unavailable(&dir, e))?;
+            recording_dir = recording_dir.map(|r| match r.strip_prefix(previous) {
+                Ok(rest) => dir.join(rest),
+                Err(_) => r,
+            });
+        }
+    }
+    if !dir.is_dir() {
+        std::fs::create_dir(&dir).map_err(|e| io_unavailable(&dir, e))?;
+    }
+    if !raw.is_dir() {
+        std::fs::create_dir(&raw).map_err(|e| io_unavailable(&raw, e))?;
+    }
+    if let Some(source) = recording_dir.as_deref() {
+        let moving = should_move(source, existing.working_dir.as_deref());
+        transfer_recording(source, &raw, moving)?;
+    }
+
+    let summary = dir.join("summary.md");
+    let transcript = dir.join("transcript.md");
+    let metadata = raw.join("meeting.json");
+    let audio = find_audio(&raw);
 
     let has_summary = doc
         .summary_markdown
@@ -264,101 +357,41 @@ pub fn write_export(
     let want_summary = settings.export_summary && has_summary;
     let want_transcript = settings.export_transcript;
     let want_metadata = settings.export_metadata;
-    let audio_source = doc
-        .audio_source
-        .as_deref()
-        .filter(|p| settings.export_audio && p.is_file());
-    let audio_dest = audio_source.map(|src| {
-        l.audio_dir
-            .join(format!("{}.{}", l.audio_stem, audio_extension(src)))
-    });
-
-    let summary_path = (want_summary || l.summary.is_file()).then(|| l.summary.clone());
-    let transcript_path = (want_transcript || l.transcript.is_file()).then(|| l.transcript.clone());
-    let metadata_path = (want_metadata || l.metadata.is_file()).then(|| l.metadata.clone());
+    let summary_path = (want_summary || summary.is_file()).then(|| summary.clone());
+    let transcript_path = (want_transcript || transcript.is_file()).then(|| transcript.clone());
+    let metadata_path = (want_metadata || metadata.is_file()).then(|| metadata.clone());
 
     let refs_for = |from_dir: &Path| FileRefs {
         summary: summary_path.as_deref().map(|p| relative_ref(from_dir, p)),
         transcript: transcript_path
             .as_deref()
             .map(|p| relative_ref(from_dir, p)),
-        audio: audio_dest.as_deref().map(|p| relative_ref(from_dir, p)),
+        audio: audio.as_deref().map(|p| relative_ref(from_dir, p)),
     };
-    let dir_of = |p: &Path| p.parent().map(Path::to_path_buf).unwrap_or_default();
 
-    let mut files: Vec<(PathBuf, Vec<u8>)> = Vec::new();
     if want_summary {
-        if let Some(text) = document::summary_md(doc, &refs_for(&dir_of(&l.summary))) {
-            files.push((l.summary.clone(), text.into_bytes()));
+        if let Some(text) = document::summary_md(doc, &refs_for(&dir)) {
+            write_file_atomically(&summary, text.as_bytes())?;
         }
     }
     if want_transcript {
-        let text = document::transcript_md(doc, &refs_for(&dir_of(&l.transcript)));
-        files.push((l.transcript.clone(), text.into_bytes()));
+        let text = document::transcript_md(doc, &refs_for(&dir));
+        write_file_atomically(&transcript, text.as_bytes())?;
     }
     if want_metadata {
-        let value = document::meeting_json(doc, &refs_for(&dir_of(&l.metadata)));
+        let value = document::meeting_json(doc, &refs_for(&raw));
         let mut text = serde_json::to_string_pretty(&value)
             .map_err(|e| ExportError::Failed(format!("Could not build meeting.json: {}", e)))?;
         text.push('\n');
-        files.push((l.metadata.clone(), text.into_bytes()));
-    }
-
-    match &l.meeting_dir {
-        Some(final_dir) => {
-            let parent = dir_of(final_dir);
-            std::fs::create_dir_all(&parent).map_err(|e| io_unavailable(&parent, e))?;
-            let tmp_dir = parent.join(format!(".{}.tmp", base_name));
-            if tmp_dir.exists() {
-                std::fs::remove_dir_all(&tmp_dir).map_err(|e| io_unavailable(&tmp_dir, e))?;
-            }
-            std::fs::create_dir(&tmp_dir).map_err(|e| io_unavailable(&tmp_dir, e))?;
-            let staged = (|| -> Result<(), ExportError> {
-                for (dest, bytes) in &files {
-                    let name = dest.file_name().unwrap_or_default();
-                    std::fs::write(tmp_dir.join(name), bytes)
-                        .map_err(|e| io_unavailable(dest, e))?;
-                }
-                if let (Some(src), Some(dest)) = (audio_source, audio_dest.as_deref()) {
-                    if !same_size(src, dest) {
-                        let name = dest.file_name().unwrap_or_default();
-                        std::fs::copy(src, tmp_dir.join(name))
-                            .map_err(|e| io_unavailable(dest, e))?;
-                    }
-                }
-                if final_dir.exists() {
-                    // Re-export: replace files one by one (each rename is atomic).
-                    for entry in
-                        std::fs::read_dir(&tmp_dir).map_err(|e| io_unavailable(&tmp_dir, e))?
-                    {
-                        let entry = entry.map_err(|e| io_unavailable(&tmp_dir, e))?;
-                        let dest = final_dir.join(entry.file_name());
-                        std::fs::rename(entry.path(), &dest)
-                            .map_err(|e| io_unavailable(&dest, e))?;
-                    }
-                    std::fs::remove_dir(&tmp_dir).map_err(|e| io_unavailable(&tmp_dir, e))
-                } else {
-                    std::fs::rename(&tmp_dir, final_dir).map_err(|e| io_unavailable(final_dir, e))
-                }
-            })();
-            if staged.is_err() {
-                let _ = std::fs::remove_dir_all(&tmp_dir);
-            }
-            staged?;
-        }
-        None => {
-            for (dest, bytes) in &files {
-                write_file_atomically(dest, bytes)?;
-            }
-            if let (Some(src), Some(dest)) = (audio_source, audio_dest.as_deref()) {
-                if !same_size(src, dest) {
-                    copy_file_atomically(src, dest)?;
-                }
-            }
+        write_file_atomically(&metadata, text.as_bytes())?;
+        // Older versions kept meeting.json next to the summary.
+        let old = dir.join("meeting.json");
+        if metadata_belongs_to(&old, &doc.meeting_id) {
+            let _ = std::fs::remove_file(old);
         }
     }
 
-    let rel = |p: &Option<PathBuf>| -> Value {
+    let rel = |p: Option<&Path>| -> Value {
         match p {
             Some(p) => json!(relative_to_root(&root, p)),
             None => Value::Null,
@@ -372,22 +405,24 @@ pub fn write_export(
         "source": doc.source,
         "summary_status": doc.summary_status.as_str(),
         "paths": {
-            "dir": rel(&l.meeting_dir),
-            "summary": rel(&summary_path),
-            "transcript": rel(&transcript_path),
-            "metadata": rel(&metadata_path),
-            "audio": rel(&audio_dest),
+            "dir": rel(Some(&dir)),
+            "raw": rel(Some(&raw)),
+            "summary": rel(summary_path.as_deref()),
+            "transcript": rel(transcript_path.as_deref()),
+            "metadata": rel(metadata_path.as_deref()),
+            "audio": rel(audio.as_deref()),
         },
         "updated": doc.updated.format("%Y-%m-%dT%H:%M:%S%:z").to_string(),
     });
 
     Ok(Written {
         base_name: base_name.to_string(),
-        meeting_dir: l.meeting_dir.clone().unwrap_or(root),
+        meeting_dir: dir,
+        raw_dir: raw,
         summary: summary_path,
         transcript: transcript_path,
         metadata: metadata_path,
-        audio: audio_dest,
+        audio,
         index_line,
     })
 }
@@ -441,25 +476,41 @@ mod tests {
         out
     }
 
-    const BASE: &str = "2026-12-03 1405 - Hustle Badger weekly sync";
+    fn export(doc: &MeetingDoc, s: &ExportSettings, base: &str) -> Written {
+        write_export(doc, s, base, &Existing::default()).unwrap()
+    }
+
+    /// A finished recording as the recorder leaves it.
+    fn recording(parent: &Path, name: &str) -> PathBuf {
+        let dir = parent.join(name);
+        std::fs::create_dir_all(dir.join(".checkpoints")).unwrap();
+        std::fs::write(dir.join("audio.mp4"), b"fake audio bytes").unwrap();
+        std::fs::write(dir.join("metadata.json"), b"{}").unwrap();
+        std::fs::write(dir.join("transcripts.json"), b"[]").unwrap();
+        dir
+    }
+
+    const BASE: &str = "031226 1405 Hustle Badger weekly sync";
 
     #[test]
-    fn single_folder_export_writes_three_files_and_leaves_no_temp_files() {
+    fn a_meeting_gets_one_folder_with_raw_inside_and_no_temp_files() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join("Meetings");
         let s = settings(&root);
         let doc = sample_doc();
 
-        let base = choose_base_name(&doc, &s);
+        let base = choose_base_name(&doc, &s, None);
         assert_eq!(base, BASE);
-        let written = write_export(&doc, &s, &base).unwrap();
+        let written = export(&doc, &s, &base);
 
         assert_eq!(written.meeting_dir, root.join(BASE));
+        assert_eq!(written.raw_dir, root.join(BASE).join("raw"));
         assert_eq!(names(&root), vec![BASE]);
         assert_eq!(
             names(&root.join(BASE)),
-            vec!["meeting.json", "summary.md", "transcript.md"]
+            vec!["raw", "summary.md", "transcript.md"]
         );
+        assert_eq!(names(&written.raw_dir), vec!["meeting.json"]);
         let summary = std::fs::read_to_string(root.join(BASE).join("summary.md")).unwrap();
         assert!(summary.contains("transcript_file: \"transcript.md\""));
         let json: Value =
@@ -467,121 +518,188 @@ mod tests {
                 .unwrap();
         assert_eq!(json["meeting_id"], "meeting-1234");
         assert_eq!(json["audio_file"], Value::Null);
+        assert_eq!(json["summary_file"], "../summary.md");
         assert_eq!(written.index_line["paths"]["dir"], BASE);
         assert_eq!(
             written.index_line["paths"]["summary"],
             format!("{}/summary.md", BASE)
         );
+        assert_eq!(
+            written.index_line["paths"]["metadata"],
+            format!("{}/raw/meeting.json", BASE)
+        );
     }
 
     #[test]
-    fn year_month_structure_and_audio_copy() {
+    fn a_new_recording_is_moved_out_of_the_working_folder() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join("Meetings");
-        let audio = tmp.path().join("audio.MP4");
-        std::fs::write(&audio, b"fake audio bytes").unwrap();
+        let working = tmp.path().join("working");
+        let source = recording(&working, "Meeting 1");
         let mut s = settings(&root);
         s.structure = FolderStructure::YearMonth;
-        s.export_audio = true;
         let mut doc = sample_doc();
-        doc.audio_source = Some(audio.clone());
+        doc.recording_dir = Some(source.clone());
+        let existing = Existing {
+            previous_dir: None,
+            working_dir: Some(working.clone()),
+        };
 
-        let written = write_export(&doc, &s, BASE).unwrap();
+        let written = write_export(&doc, &s, BASE, &existing).unwrap();
 
         let dir = root.join("2026").join("12").join(BASE);
         assert_eq!(written.meeting_dir, dir);
         assert_eq!(
-            names(&dir),
-            vec!["audio.mp4", "meeting.json", "summary.md", "transcript.md"]
+            names(&dir.join("raw")),
+            vec![
+                ".checkpoints",
+                "audio.mp4",
+                "meeting.json",
+                "metadata.json",
+                "transcripts.json"
+            ]
         );
         assert_eq!(
-            std::fs::read(dir.join("audio.mp4")).unwrap(),
+            std::fs::read(dir.join("raw").join("audio.mp4")).unwrap(),
             b"fake audio bytes"
         );
-        assert_eq!(
-            std::fs::read(&audio).unwrap(),
-            b"fake audio bytes",
-            "source audio kept"
-        );
+        assert!(!source.exists(), "nothing is left in the working folder");
+        assert_eq!(written.audio, Some(dir.join("raw").join("audio.mp4")));
         assert_eq!(
             written.index_line["paths"]["audio"],
-            format!("2026/12/{}/audio.mp4", BASE)
+            format!("2026/12/{}/raw/audio.mp4", BASE)
         );
-        let json: Value =
-            serde_json::from_str(&std::fs::read_to_string(dir.join("meeting.json")).unwrap())
-                .unwrap();
+        let json: Value = serde_json::from_str(
+            &std::fs::read_to_string(dir.join("raw").join("meeting.json")).unwrap(),
+        )
+        .unwrap();
         assert_eq!(json["audio_file"], "audio.mp4");
     }
 
     #[test]
-    fn audio_is_not_copied_unless_enabled() {
+    fn a_recording_from_an_older_version_is_copied_and_the_original_kept() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join("Meetings");
-        let audio = tmp.path().join("audio.mp4");
-        std::fs::write(&audio, b"x").unwrap();
+        let movies = tmp.path().join("Movies").join("Meetnote");
+        let source = recording(&movies, "Meeting 03_12_26");
         let mut doc = sample_doc();
-        doc.audio_source = Some(audio);
-        let written = write_export(&doc, &settings(&root), BASE).unwrap();
-        assert_eq!(written.audio, None);
-        assert!(!root.join(BASE).join("audio.mp4").exists());
+        doc.recording_dir = Some(source.clone());
+        let existing = Existing {
+            previous_dir: None,
+            working_dir: Some(tmp.path().join("working")),
+        };
+
+        let written = write_export(&doc, &settings(&root), BASE, &existing).unwrap();
+
+        assert_eq!(
+            names(&written.raw_dir),
+            vec![
+                "audio.mp4",
+                "meeting.json",
+                "metadata.json",
+                "transcripts.json"
+            ]
+        );
+        assert_eq!(
+            std::fs::read(source.join("audio.mp4")).unwrap(),
+            b"fake audio bytes",
+            "the original is left alone"
+        );
+        // Doing it again changes nothing.
+        write_export(&doc, &settings(&root), BASE, &existing).unwrap();
+        assert_eq!(names(&written.raw_dir).len(), 4);
     }
 
     #[test]
-    fn re_export_updates_content_in_place_and_keeps_the_folder_name() {
+    fn a_changed_title_renames_the_folder_and_keeps_everything_in_it() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join("Meetings");
+        let working = tmp.path().join("working");
         let s = settings(&root);
         let mut doc = sample_doc();
-        write_export(&doc, &s, BASE).unwrap();
-        // A file another tool put in the folder must survive a re-export.
-        std::fs::write(root.join(BASE).join("my-notes.txt"), "mine").unwrap();
+        doc.recording_dir = Some(recording(&working, "Meeting 1"));
+        let mut existing = Existing {
+            previous_dir: None,
+            working_dir: Some(working),
+        };
+        let first = write_export(&doc, &s, BASE, &existing).unwrap();
+        // A file another tool put in the folder must survive.
+        std::fs::write(first.meeting_dir.join("my-notes.txt"), "mine").unwrap();
 
         doc.title = "Renamed meeting".into();
         doc.summary_markdown = Some("New summary".into());
-        let written = write_export(&doc, &s, BASE).unwrap();
+        doc.recording_dir = Some(first.raw_dir.clone());
+        existing.previous_dir = Some(first.meeting_dir.clone());
+        let name = choose_base_name(&doc, &s, existing.previous_dir.as_deref());
+        assert_eq!(name, "031226 1405 Renamed meeting");
+        let written = write_export(&doc, &s, &name, &existing).unwrap();
 
+        assert_eq!(names(&root), vec![name.clone()], "one folder, renamed");
+        let dir = root.join(&name);
         assert_eq!(
-            names(&root),
-            vec![BASE],
-            "no new folder, no temp folder left"
+            names(&dir),
+            vec!["my-notes.txt", "raw", "summary.md", "transcript.md"]
         );
-        assert_eq!(written.meeting_dir, root.join(BASE));
-        let summary = std::fs::read_to_string(root.join(BASE).join("summary.md")).unwrap();
+        assert!(dir.join("raw").join("audio.mp4").is_file());
+        let summary = std::fs::read_to_string(dir.join("summary.md")).unwrap();
         assert!(summary.contains("title: \"Renamed meeting\""));
         assert!(summary.contains("# Renamed meeting\n\nNew summary\n"));
         assert!(!summary.contains("Ship on Friday"));
-        assert_eq!(
-            std::fs::read_to_string(root.join(BASE).join("my-notes.txt")).unwrap(),
-            "mine"
-        );
         assert_eq!(written.index_line["title"], "Renamed meeting");
+        assert_eq!(written.index_line["paths"]["dir"], name);
     }
 
     #[test]
-    fn missing_summary_exports_transcript_and_metadata_only() {
+    fn an_export_from_an_older_version_is_brought_into_the_new_layout() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("Meetings");
+        let old = root.join("2026-12-03 1405 - Hustle Badger weekly sync");
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("meeting.json"), r#"{"meeting_id":"meeting-1234"}"#).unwrap();
+        std::fs::write(old.join("transcript.md"), "old").unwrap();
+        let movies = tmp.path().join("Movies");
+        let mut doc = sample_doc();
+        doc.recording_dir = Some(recording(&movies, "Meeting 03_12_26"));
+        let existing = Existing {
+            previous_dir: Some(old.clone()),
+            working_dir: Some(tmp.path().join("working")),
+        };
+        let s = settings(&root);
+
+        let name = choose_base_name(&doc, &s, existing.previous_dir.as_deref());
+        let written = write_export(&doc, &s, &name, &existing).unwrap();
+
+        assert_eq!(names(&root), vec![BASE]);
+        assert_eq!(
+            names(&written.meeting_dir),
+            vec!["raw", "summary.md", "transcript.md"]
+        );
+        assert!(written.raw_dir.join("audio.mp4").is_file());
+        assert!(written.raw_dir.join("meeting.json").is_file());
+        assert!(movies.join("Meeting 03_12_26").join("audio.mp4").is_file());
+    }
+
+    #[test]
+    fn missing_summary_writes_the_transcript_and_gains_the_summary_later() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join("Meetings");
         let mut doc = sample_doc();
         doc.summary_markdown = None;
         doc.summary_status = SummaryStatus::Missing;
 
-        let written = write_export(&doc, &settings(&root), BASE).unwrap();
+        let written = export(&doc, &settings(&root), BASE);
 
-        assert_eq!(
-            names(&root.join(BASE)),
-            vec!["meeting.json", "transcript.md"]
-        );
+        assert_eq!(names(&root.join(BASE)), vec!["raw", "transcript.md"]);
         assert_eq!(written.summary, None);
         assert_eq!(written.index_line["summary_status"], "missing");
         assert_eq!(written.index_line["paths"]["summary"], Value::Null);
 
-        // The summary arrives later: the same folder gains summary.md.
         doc.summary_markdown = Some("Late summary".into());
         doc.summary_status = SummaryStatus::Generated;
-        let written = write_export(&doc, &settings(&root), BASE).unwrap();
+        let written = export(&doc, &settings(&root), BASE);
         assert_eq!(
             names(&root.join(BASE)),
-            vec!["meeting.json", "summary.md", "transcript.md"]
+            vec!["raw", "summary.md", "transcript.md"]
         );
         assert_eq!(written.index_line["summary_status"], "generated");
     }
@@ -593,65 +711,11 @@ mod tests {
         let mut s = settings(&root);
         s.export_transcript = false;
         s.export_metadata = false;
-        let written = write_export(&sample_doc(), &s, BASE).unwrap();
-        assert_eq!(names(&root.join(BASE)), vec!["summary.md"]);
+        let written = export(&sample_doc(), &s, BASE);
+        assert_eq!(names(&root.join(BASE)), vec!["raw", "summary.md"]);
         assert_eq!((written.transcript, written.metadata), (None, None));
         let summary = std::fs::read_to_string(root.join(BASE).join("summary.md")).unwrap();
         assert!(summary.contains("transcript_file: null"));
-    }
-
-    #[test]
-    fn separate_folders_use_long_file_names_and_cross_references() {
-        let tmp = tempfile::tempdir().unwrap();
-        let root = tmp.path().join("Meetings");
-        let summaries = tmp.path().join("Vault").join("Summaries");
-        let audio_dir = tmp.path().join("Audio");
-        std::fs::create_dir_all(&summaries).unwrap();
-        std::fs::create_dir_all(&audio_dir).unwrap();
-        let audio = tmp.path().join("audio.m4a");
-        std::fs::write(&audio, b"aud").unwrap();
-        let mut s = settings(&root);
-        s.separate_folders = true;
-        s.summaries_folder = summaries.to_string_lossy().to_string();
-        s.audio_folder = audio_dir.to_string_lossy().to_string();
-        s.export_audio = true;
-        s.structure = FolderStructure::YearMonth; // ignored in this mode
-        let mut doc = sample_doc();
-        doc.audio_source = Some(audio);
-
-        let written = write_export(&doc, &s, BASE).unwrap();
-
-        assert_eq!(names(&summaries), vec![format!("{} - summary.md", BASE)]);
-        assert_eq!(
-            names(&root),
-            vec![
-                format!("{} - meeting.json", BASE),
-                format!("{} - transcript.md", BASE)
-            ]
-        );
-        assert_eq!(names(&audio_dir), vec![format!("{} - audio.m4a", BASE)]);
-        assert_eq!(written.meeting_dir, root);
-        let summary = std::fs::read_to_string(written.summary.unwrap()).unwrap();
-        assert!(
-            summary.contains(&format!(
-                "transcript_file: \"../../Meetings/{} - transcript.md\"",
-                BASE
-            )),
-            "{}",
-            summary
-        );
-        assert_eq!(written.index_line["paths"]["dir"], Value::Null);
-        assert_eq!(
-            written.index_line["paths"]["transcript"],
-            format!("{} - transcript.md", BASE)
-        );
-        assert_eq!(
-            written.index_line["paths"]["summary"],
-            summaries
-                .join(format!("{} - summary.md", BASE))
-                .to_string_lossy()
-                .as_ref()
-        );
     }
 
     #[test]
@@ -660,24 +724,30 @@ mod tests {
         let root = tmp.path().join("Meetings");
         let s = settings(&root);
         let doc = sample_doc();
-        write_export(&doc, &s, &choose_base_name(&doc, &s)).unwrap();
+        export(&doc, &s, &choose_base_name(&doc, &s, None));
 
         let mut other = sample_doc();
         other.meeting_id = "meeting-other".into();
-        assert_eq!(choose_base_name(&other, &s), format!("{} (2)", BASE));
+        assert_eq!(choose_base_name(&other, &s, None), format!("{} (2)", BASE));
         assert_eq!(
-            choose_base_name(&doc, &s),
+            choose_base_name(&doc, &s, None),
             BASE,
             "same meeting id reuses its folder"
         );
 
-        // A foreign folder with no meeting.json also counts as taken.
-        std::fs::create_dir_all(root.join(format!("{} (2)", BASE))).unwrap();
-        assert_eq!(choose_base_name(&other, &s), format!("{} (3)", BASE));
+        // A foreign folder with no meeting.json also counts as taken...
+        let third = root.join(format!("{} (2)", BASE));
+        std::fs::create_dir_all(&third).unwrap();
+        assert_eq!(choose_base_name(&other, &s, None), format!("{} (3)", BASE));
+        // ...unless it is the folder this meeting was in last time.
+        assert_eq!(
+            choose_base_name(&other, &s, Some(&third)),
+            format!("{} (2)", BASE)
+        );
     }
 
     #[test]
-    fn missing_drive_is_unavailable_and_nothing_is_created() {
+    fn missing_drive_is_unavailable_and_nothing_is_created_or_moved() {
         let tmp = tempfile::tempdir().unwrap();
         // Parent ("Volumes/Unplugged") does not exist, like an unplugged drive.
         let root = tmp
@@ -685,9 +755,17 @@ mod tests {
             .join("Volumes")
             .join("Unplugged")
             .join("Meetings");
-        let err = write_export(&sample_doc(), &settings(&root), BASE).unwrap_err();
+        let working = tmp.path().join("working");
+        let mut doc = sample_doc();
+        doc.recording_dir = Some(recording(&working, "Meeting 1"));
+        let existing = Existing {
+            previous_dir: None,
+            working_dir: Some(working.clone()),
+        };
+        let err = write_export(&doc, &settings(&root), BASE, &existing).unwrap_err();
         assert!(matches!(err, ExportError::Unavailable(_)), "{:?}", err);
         assert!(!tmp.path().join("Volumes").exists(), "no phantom folders");
+        assert!(working.join("Meeting 1").join("audio.mp4").is_file());
     }
 
     #[test]
@@ -695,7 +773,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join("Meetings");
         assert!(!root.exists());
-        write_export(&sample_doc(), &settings(&root), BASE).unwrap();
+        export(&sample_doc(), &settings(&root), BASE);
         assert!(root.join(BASE).is_dir());
     }
 
@@ -708,7 +786,8 @@ mod tests {
         std::fs::create_dir(&root).unwrap();
         std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o555)).unwrap();
 
-        let err = write_export(&sample_doc(), &settings(&root), BASE).unwrap_err();
+        let err =
+            write_export(&sample_doc(), &settings(&root), BASE, &Existing::default()).unwrap_err();
         let listing = names(&root);
         std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o755)).unwrap();
 
@@ -722,11 +801,11 @@ mod tests {
         let root = tmp.path().join("Meetings");
         let s = settings(&root);
         let mut doc = sample_doc();
-        let first = write_export(&doc, &s, BASE).unwrap();
+        let first = export(&doc, &s, BASE);
         append_index(&root, &first.index_line).unwrap();
         doc.title = "Renamed".into();
         doc.updated = time("2026-12-03T16:00:00+00:00");
-        let second = write_export(&doc, &s, BASE).unwrap();
+        let second = export(&doc, &s, BASE);
         append_index(&root, &second.index_line).unwrap();
 
         let text = std::fs::read_to_string(root.join(INDEX_FILE)).unwrap();
