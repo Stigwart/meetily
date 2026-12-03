@@ -1,4 +1,23 @@
-use posthog_rs::{Client, Event};
+// FORK: analytics removed. The PostHog dependency is replaced by inert local
+// stand-ins so the upstream call sites still compile but can never send data.
+use fork_noop::{Client, Event};
+mod fork_noop {
+    pub struct Client;
+    impl Client {
+        pub async fn capture(&self, _event: Event) -> Result<(), String> {
+            Ok(())
+        }
+    }
+    pub struct Event;
+    impl Event {
+        pub fn new(_name: &str, _distinct_id: &str) -> Self {
+            Event
+        }
+        pub fn insert_prop<V>(&mut self, _key: &str, _value: V) -> Result<(), String> {
+            Ok(())
+        }
+    }
+}
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -84,11 +103,8 @@ pub struct AnalyticsClient {
 
 impl AnalyticsClient {
     pub async fn new(config: AnalyticsConfig) -> Self {
-        let client = if config.enabled && !config.api_key.is_empty() {
-            Some(Arc::new(posthog_rs::client(config.api_key.as_str()).await))
-        } else {
-            None
-        };
+        // FORK: analytics removed - never create a client.
+        let client: Option<Arc<Client>> = None;
 
         Self {
             client,
@@ -463,11 +479,6 @@ pub async fn create_analytics_client(config: AnalyticsConfig) -> AnalyticsClient
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tokio::{
-        io::{AsyncReadExt, AsyncWriteExt},
-        net::TcpListener,
-        time::{timeout, Duration},
-    };
 
 
     #[test]
@@ -519,47 +530,7 @@ mod tests {
         assert_eq!(sanitized.get("platform"), Some(&"Windows".to_string()));
     }
 
-    #[tokio::test]
-    async fn ending_session_completes_and_emits_an_event() {
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let endpoint = format!("http://{}", listener.local_addr().unwrap());
-        let capture_server = tokio::spawn(async move {
-            let (mut stream, _) = listener.accept().await.unwrap();
-            let mut request = [0; 4096];
-            let bytes_read = stream.read(&mut request).await.unwrap();
-            assert!(String::from_utf8_lossy(&request[..bytes_read]).contains("session_ended"));
-            stream
-                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
-                .await
-                .unwrap();
-        });
-        let analytics = AnalyticsClient {
-            client: Some(Arc::new(
-                posthog_rs::client(
-                    posthog_rs::ClientOptionsBuilder::default()
-                        .api_key("test".to_string())
-                        .api_endpoint(endpoint.clone())
-                        .request_timeout_seconds(1)
-                        .build()
-                        .unwrap(),
-                )
-                .await,
-            )),
-            config: AnalyticsConfig {
-                api_key: "test".to_string(),
-                host: Some(endpoint),
-                enabled: true,
-            },
-            user_id: Arc::new(Mutex::new(Some("user".to_string()))),
-            current_session: Arc::new(Mutex::new(Some(UserSession::new("user".to_string())))),
-        };
-
-        timeout(Duration::from_secs(1), analytics.end_session())
-            .await
-            .expect("ending a session must not wait on its own session mutex")
-            .unwrap();
-        capture_server.await.unwrap();
-    }
+    // FORK: upstream test "ending_session_completes_and_emits_an_event" removed with PostHog.
 
     #[test]
     fn meeting_started_properties_do_not_include_title() {

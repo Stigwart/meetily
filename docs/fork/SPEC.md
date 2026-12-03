@@ -57,7 +57,7 @@ Full detail in `DECISIONS.md`. Where the rest of this spec says "per Dn" or "if 
 
 | # | Answer |
 |---|---|
-| D1 | (a) New name and bundle ID: **Earshot** / `com.stigwart.earshot` (name chosen by Claude Code at Stuart's request; not "Meetily") |
+| D1 | (a) New name and bundle ID: **Meetnote** / `com.stigwart.meetnote` |
 | D2 | Yes, import existing data |
 | D3 | (b) Free self-signed certificate |
 | D4 | (a) Release script on my Mac |

@@ -43,6 +43,7 @@ pub mod config;
 pub mod console_utils;
 pub mod database;
 pub mod doodle;
+pub mod fork; // FORK: fork-only code
 pub mod notifications;
 pub mod ollama;
 pub mod onboarding;
@@ -571,7 +572,7 @@ pub fn run() {
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_log::Builder::new().skip_logger().build())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
+        // FORK: updater plugin disabled until the fork has its own signing key and release feed (Phase 7).
         .plugin(tauri_plugin_process::init())
         .manage(whisper_engine::parallel_commands::ParallelProcessorState::new())
         .manage(Arc::new(RwLock::new(
@@ -588,13 +589,20 @@ pub fn run() {
             match split_startup_logger(_app.handle(), app_data_dir, verbose) {
                 Ok(((level, logger), persistent)) => {
                     if tauri_plugin_log::attach_logger(level, logger).is_err() || !persistent {
-                        eprintln!("Meetily logging is unavailable or degraded.");
+                        eprintln!("Meetnote logging is unavailable or degraded.");
                     }
                 }
-                Err(_) => eprintln!("Meetily logging is unavailable or degraded."),
+                Err(_) => eprintln!("Meetnote logging is unavailable or degraded."),
             }
 
             log::info!("Starting application...");
+
+            // FORK: one-time import from the official app and pre-migration backup.
+            // Must run before anything reads the data folder or opens the database.
+            match _app.path().app_data_dir() {
+                Ok(dir) => tauri::async_runtime::block_on(fork::prepare_data_dir(&dir)),
+                Err(e) => log::error!("Could not resolve the app data folder: {}", e),
+            }
 
             #[cfg(target_os = "windows")]
             match _app.path().resolve(
@@ -737,6 +745,7 @@ pub fn run() {
             read_audio_file,
             save_transcript,
             doodle::doodle_sync,
+            fork::commands::fork_import_outcome, // FORK
             analytics::commands::init_analytics,
             analytics::commands::disable_analytics,
             analytics::commands::track_event,

@@ -121,6 +121,33 @@ export function RecordingSettings({ onSave }: RecordingSettingsProps) {
     }
   };
 
+  // FORK: recordings folder is configurable (native folder picker)
+  const handleChangeFolder = async () => {
+    try {
+      const folder = await invoke<string | null>('select_recording_folder');
+      if (!folder || folder === preferences.save_folder) return;
+      const newPreferences = { ...preferences, save_folder: folder };
+      setPreferences(newPreferences);
+      await savePreferences(newPreferences);
+    } catch (error) {
+      console.error('Failed to change recordings folder:', error);
+      toast.error('Could not change the recordings folder', { description: String(error) });
+    }
+  };
+
+  const handleResetFolder = async () => {
+    try {
+      const folder = await invoke<string>('get_default_recordings_folder_path');
+      if (folder === preferences.save_folder) return;
+      const newPreferences = { ...preferences, save_folder: folder };
+      setPreferences(newPreferences);
+      await savePreferences(newPreferences);
+    } catch (error) {
+      console.error('Failed to reset recordings folder:', error);
+      toast.error('Could not reset the recordings folder', { description: String(error) });
+    }
+  };
+
   const handleNotificationToggle = async (enabled: boolean) => {
     try {
       setShowRecordingNotification(enabled);
@@ -204,13 +231,33 @@ export function RecordingSettings({ onSave }: RecordingSettingsProps) {
             <div className="text-sm text-gray-600 mb-3 break-all">
               {preferences.save_folder || 'Default folder'}
             </div>
-            <button
-              onClick={handleOpenFolder}
-              className="flex items-center gap-2 px-3 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50 transition-colors"
-            >
-              <FolderOpen className="w-4 h-4" />
-              Open Folder
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={handleOpenFolder}
+                className="flex items-center gap-2 px-3 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50 transition-colors"
+              >
+                <FolderOpen className="w-4 h-4" />
+                Open Folder
+              </button>
+              {/* FORK: choose or reset the recordings folder */}
+              <button
+                onClick={handleChangeFolder}
+                disabled={saving || isRecording}
+                className="px-3 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50 transition-colors disabled:opacity-50"
+              >
+                Change…
+              </button>
+              <button
+                onClick={handleResetFolder}
+                disabled={saving || isRecording}
+                className="px-3 py-2 text-sm text-gray-600 rounded-md hover:bg-gray-100 transition-colors disabled:opacity-50"
+              >
+                Use default
+              </button>
+            </div>
+            <div className="text-xs text-gray-500 mt-2">
+              Applies to new recordings. Existing recordings stay where they are.
+            </div>
           </div>
 
           <div className="p-4 border rounded-lg bg-blue-50">
