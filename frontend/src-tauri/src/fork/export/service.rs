@@ -353,6 +353,8 @@ where
             log::error!("Could not schedule export of meeting {}: {}", meeting_id, e);
         }
         before(app.clone(), meeting_id.clone()).await;
+        // F5: fix known mis-hearings before anything reads the transcript.
+        crate::fork::vocabulary::service::transcript_written(&app, &meeting_id).await;
         export_now(&app, &meeting_id, false).await;
         crate::fork::autosummary::meeting_saved(&app, &meeting_id).await;
     });

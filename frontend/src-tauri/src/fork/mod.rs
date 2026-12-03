@@ -13,6 +13,7 @@ pub mod notices;
 pub mod recordings;
 pub mod sqlite_snapshot;
 pub mod templates;
+pub mod vocabulary;
 
 use std::path::Path;
 use std::sync::OnceLock;

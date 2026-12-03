@@ -30,6 +30,17 @@ pub fn summary_completed<R: Runtime>(app: &AppHandle<R>, meeting_id: &str) {
     service::summary_completed(app, meeting_id);
 }
 
+/// A meeting was transcribed again: apply the vocabulary's corrections, then
+/// update its files.
+pub fn retranscribed<R: Runtime>(app: &AppHandle<R>, meeting_id: &str) {
+    let app = app.clone();
+    let meeting_id = meeting_id.to_string();
+    tauri::async_runtime::spawn(async move {
+        crate::fork::vocabulary::service::transcript_written(&app, &meeting_id).await;
+        service::meeting_edited(&app, &meeting_id);
+    });
+}
+
 /// The title, summary or transcript was changed by the user.
 pub fn meeting_edited<R: Runtime>(app: &AppHandle<R>, meeting_id: &str) {
     service::meeting_edited(app, meeting_id);

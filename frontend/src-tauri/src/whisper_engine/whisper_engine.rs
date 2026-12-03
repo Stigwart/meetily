@@ -568,6 +568,11 @@ impl WhisperEngine {
         };
         params.set_language(language_code);
         params.set_translate(should_translate);
+        // FORK: F5 - the vocabulary as Whisper's initial prompt.
+        let fork_prompt = crate::fork::vocabulary::service::whisper_prompt();
+        if let Some(prompt) = fork_prompt.as_deref() {
+            params.set_initial_prompt(prompt);
+        }
 
         // CRITICAL: Disable timestamp tokens to prevent whisper.cpp chunking heuristics
         // The "single timestamp ending - skip entire chunk" optimization incorrectly discards
@@ -682,6 +687,11 @@ impl WhisperEngine {
         };
         params.set_language(language_code);
         params.set_translate(should_translate);
+        // FORK: F5 - the vocabulary as Whisper's initial prompt.
+        let fork_prompt = crate::fork::vocabulary::service::whisper_prompt();
+        if let Some(prompt) = fork_prompt.as_deref() {
+            params.set_initial_prompt(prompt);
+        }
         params.set_no_timestamps(true);
         params.set_token_timestamps(true);
         params.set_print_special(false);

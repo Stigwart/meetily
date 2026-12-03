@@ -356,6 +356,12 @@ impl SummaryService {
             Some(context) => format!("{}\n\n{}", custom_prompt, context),
             None => custom_prompt,
         };
+        // FORK: F5 - the vocabulary as a spelling reference.
+        let custom_prompt = match crate::fork::vocabulary::service::summary_reference(&pool, &meeting_id).await {
+            Some(reference) if custom_prompt.trim().is_empty() => reference,
+            Some(reference) => format!("{}\n\n{}", custom_prompt, reference),
+            None => custom_prompt,
+        };
 
         // Parse provider
         let provider = match LLMProvider::from_str(&model_provider) {

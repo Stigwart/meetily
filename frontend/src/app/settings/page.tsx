@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { ArrowLeft, Settings2, Mic, Database as DatabaseIcon, SparkleIcon, FlaskConical, FolderOutput, Radio, CalendarDays, LayoutTemplate } from 'lucide-react';
+import { ArrowLeft, Settings2, Mic, Database as DatabaseIcon, SparkleIcon, FlaskConical, FolderOutput, Radio, CalendarDays, LayoutTemplate, BookA } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { invoke } from '@tauri-apps/api/core';
 import { motion } from 'framer-motion';
@@ -14,6 +14,7 @@ import { ForkExportSettings } from '@/components/ForkExportSettings'; // FORK
 import { ForkAutoRecordSettings } from '@/components/ForkAutoRecordSettings'; // FORK
 import { ForkCalendarSettings } from '@/components/ForkCalendarSettings'; // FORK
 import { ForkTemplateSettings } from '@/components/ForkTemplateSettings'; // FORK
+import { ForkVocabularySettings } from '@/components/ForkVocabularySettings'; // FORK
 import { useConfig } from '@/contexts/ConfigContext';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 
@@ -27,6 +28,7 @@ const TABS = [
   { value: 'Transcriptionmodels', label: 'Transcription', icon: DatabaseIcon },
   { value: 'summaryModels', label: 'Summary', icon: SparkleIcon },
   { value: 'templates', label: 'Templates', icon: LayoutTemplate }, // FORK
+  { value: 'vocabulary', label: 'Vocabulary', icon: BookA }, // FORK
   { value: 'beta', label: 'Beta', icon: FlaskConical }
 ] as const;
 
@@ -134,6 +136,10 @@ export default function SettingsPage() {
             {/* FORK: F4 templates */}
             <TabsContent value="templates">
               <ForkTemplateSettings />
+            </TabsContent>
+            {/* FORK: F5 vocabulary */}
+            <TabsContent value="vocabulary">
+              <ForkVocabularySettings />
             </TabsContent>
             {/* FORK: F1 export settings */}
             <TabsContent value="export">

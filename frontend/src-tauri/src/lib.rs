@@ -720,6 +720,7 @@ pub fn run() {
             // export queue (F1). Neither can fail startup.
             fork::recordings::init(_app.handle());
             fork::templates::library::init(_app.handle()); // FORK: F4
+            fork::vocabulary::service::init(_app.handle()); // FORK: F5
             fork::export::service::start(&_app.handle());
             fork::autorecord::service::start(&_app.handle()); // FORK: F2
             fork::calendar::service::start(&_app.handle()); // FORK: F3
@@ -794,6 +795,9 @@ pub fn run() {
             fork::templates::commands::fork_templates_for_meeting,
             fork::templates::commands::fork_templates_preview_start,
             fork::templates::commands::fork_templates_preview_finish,
+            fork::vocabulary::commands::fork_vocabulary_get, // FORK: F5
+            fork::vocabulary::commands::fork_vocabulary_set,
+            fork::vocabulary::commands::fork_vocabulary_apply_to_past,
             fork::autorecord::commands::fork_autorecord_open_permission, // FORK
             analytics::commands::init_analytics,
             analytics::commands::disable_analytics,
