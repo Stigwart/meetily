@@ -252,13 +252,13 @@ export function ForkTemplateSettings() {
     if (!editing) return;
     setBusy(true);
     try {
-      const id = await invoke<string>('fork_templates_save', {
+      await invoke<string>('fork_templates_save', {
         id: editing.id,
         template: cleaned(editing.template),
       });
-      setEditing({ ...editing, id });
       toast.success('Template saved');
       await refresh();
+      closeEditor(); // back to the list, which now shows the saved template
     } catch (error) {
       toast.error('Could not save the template', { description: String(error) });
     } finally {
