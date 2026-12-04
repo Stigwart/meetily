@@ -370,7 +370,7 @@ export const TranscriptView: React.FC<TranscriptViewProps> = ({ transcripts, isR
             </>
           ) : (
             <>
-              <p className="text-lg font-semibold">Welcome to Meetnote!</p>
+              <p className="text-lg font-semibold">Welcome to Notewright!</p>
               <p className="text-xs mt-1">Start recording to see live transcription</p>
             </>
           )}

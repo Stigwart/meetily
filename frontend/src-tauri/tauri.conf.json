@@ -1,8 +1,8 @@
 {
     "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-    "productName": "Meetnote",
+    "productName": "Notewright",
     "version": "0.5.0",
-    "identifier": "com.stigwart.meetnote",
+    "identifier": "com.stigwart.notewright",
     "build": {
         "frontendDist": "../out",
         "devUrl": "http://localhost:3118",
@@ -12,7 +12,7 @@
     "app": {
         "windows": [
             {
-                "title": "Meetnote",
+                "title": "Notewright",
                 "width": 1100,
                 "height": 700,
                 "preventOverflow": true,
@@ -82,10 +82,10 @@
     "bundle": {
         "active": true,
         "shortDescription": "Privacy-first AI meeting note taker",
-        "longDescription": "Meetnote is a personal, modified fork of the open-source Meetily Community Edition. Record meetings, transcribe audio locally and create AI summaries using local models or a provider you choose. Your recordings and transcripts stay on your device.",
+        "longDescription": "Notewright is a personal, modified fork of the open-source Meetily Community Edition. Record meetings, transcribe audio locally and create AI summaries using local models or a provider you choose. Your recordings and transcripts stay on your device.",
         "category": "Productivity",
         "publisher": "Stuart Davis",
-        "homepage": "https://github.com/Stigwart/meetily",
+        "homepage": "https://github.com/Stigwart/notewright",
         "targets": [
             "deb",
             "appimage",
@@ -130,7 +130,7 @@
         "updater": {
             "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDcxMTAwMUNCMjJCMzhFQkIKUldTN2pyTWl5d0VRY2JUS05GQ2JsWWg0bHlvbFZ3eEhhZEVyMEl1cGg5RjlSaXl2eU1KbzdaVlcK",
             "endpoints": [
-                "https://github.com/Stigwart/meetily/releases/latest/download/latest.json"
+                "https://github.com/Stigwart/notewright/releases/latest/download/latest.json"
             ]
         }
     }

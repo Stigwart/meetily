@@ -47,7 +47,7 @@ fn verify(bytes: &[u8], expected: &str) -> Result<(), String> {
     if actual.eq_ignore_ascii_case(expected) {
         Ok(())
     } else {
-        Err("The downloaded file is not the FFmpeg this version of Meetnote was built with, so it was discarded.".to_string())
+        Err("The downloaded file is not the FFmpeg this version of Notewright was built with, so it was discarded.".to_string())
     }
 }
 

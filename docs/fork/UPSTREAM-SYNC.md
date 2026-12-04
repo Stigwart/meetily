@@ -1,6 +1,6 @@
 # Bringing in Meetily's updates
 
-Meetnote is built on Meetily. When Meetily releases improvements you can merge them in. This is occasional work (a few times a year is plenty) and is best done with Claude Code.
+Notewright is built on Meetily. When Meetily releases improvements you can merge them in. This is occasional work (a few times a year is plenty) and is best done with Claude Code.
 
 **Based on:** Meetily 0.5.0, upstream commit `2166bc6`. Update this line after each sync.
 
@@ -34,7 +34,7 @@ Then test the app and, if it is fine, ask for the pull request to be merged.
 
 4. **Fix conflicts.** They can only occur in Meetily's own files that the fork edited. Every such edit is marked `// FORK` with a reason, so it is clear what to keep. Code in `frontend/src-tauri/src/fork/` and files named `Fork…` never conflict.
 5. **Check these by hand**, because upstream may have changed them:
-   - `frontend/src-tauri/tauri.conf.json`: the name, bundle ID, updater address and public key must stay Meetnote's.
+   - `frontend/src-tauri/tauri.conf.json`: the name, bundle ID, updater address and public key must stay Notewright's.
    - `frontend/src-tauri/src/lib.rs`: the fork's commands and start-up calls are still registered.
    - Analytics and the automatic FFmpeg download have not come back.
    - New database migrations from upstream sit alongside the fork's.

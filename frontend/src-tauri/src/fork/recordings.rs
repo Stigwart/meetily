@@ -1,7 +1,7 @@
 //! FORK: where a recording is written while it is being made.
 //!
 //! Recordings and imported audio are written to a working folder inside
-//! Meetnote's own data folder, so recording never depends on an external or
+//! Notewright's own data folder, so recording never depends on an external or
 //! cloud drive. When a meeting is finished the export service moves its files
 //! into the meeting's folder (see `fork::export::writer`).
 
@@ -57,11 +57,11 @@ mod tests {
 
     #[test]
     fn the_working_folder_is_used_once_known() {
-        set_working_folder(Path::new("/tmp/meetnote-test-working"));
-        assert_eq!(base_folder(), PathBuf::from("/tmp/meetnote-test-working"));
+        set_working_folder(Path::new("/tmp/notewright-test-working"));
+        assert_eq!(base_folder(), PathBuf::from("/tmp/notewright-test-working"));
         assert_eq!(
             working_folder(),
-            Some(PathBuf::from("/tmp/meetnote-test-working"))
+            Some(PathBuf::from("/tmp/notewright-test-working"))
         );
     }
 }

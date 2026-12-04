@@ -328,7 +328,7 @@ export function ForkAutoRecordSettings() {
       )}
       {toggle(
         'show_window_on_start',
-        'Show Meetnote when a recording starts',
+        'Show Notewright when a recording starts',
         'Off: recording starts quietly in the background and only the menu bar changes.',
       )}
       {toggle(

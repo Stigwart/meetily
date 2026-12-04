@@ -1,12 +1,12 @@
-# Meetnote user guide
+# Notewright user guide
 
-Meetnote records your meetings, writes down who said what, and produces a summary. Everything is transcribed on your Mac. Summaries use whichever AI model you choose in Settings.
+Notewright records your meetings, writes down who said what, and produces a summary. Everything is transcribed on your Mac. Summaries use whichever AI model you choose in Settings.
 
 ## Installing
 
-1. Open the `.dmg` file and drag **Meetnote** to Applications.
-2. The first time, right-click Meetnote and choose **Open**, then **Open** again. macOS asks once because the app is signed with your own certificate.
-3. Allow **Microphone** and **Screen & System Audio Recording** when asked. The second one is how Meetnote hears the other people on a call.
+1. Open the `.dmg` file and drag **Notewright** to Applications.
+2. The first time, right-click Notewright and choose **Open**, then **Open** again. macOS asks once because the app is signed with your own certificate.
+3. Allow **Microphone** and **Screen & System Audio Recording** when asked. The second one is how Notewright hears the other people on a call.
 
 Updates arrive inside the app. Your permissions are kept.
 
@@ -21,9 +21,9 @@ Updates arrive inside the app. Your permissions are kept.
 - Dictation tools are ignored.
 - Put `#norecord` in a calendar event's title or description and that meeting is never auto-recorded.
 
-**Muting.** Muting yourself in Zoom, Meet or Teams does not mute Meetnote. It still hears your microphone. Use **Pause Recording** in the menu-bar menu (or the pause button in the app) if you want something left out.
+**Muting.** Muting yourself in Zoom, Meet or Teams does not mute Notewright. It still hears your microphone. Use **Pause Recording** in the menu-bar menu (or the pause button in the app) if you want something left out.
 
-**Menu-bar icon tip.** Hold ⌘ and drag the Meetnote icon to move it along the menu bar, so it is not hidden behind the notch.
+**Menu-bar icon tip.** Hold ⌘ and drag the Notewright icon to move it along the menu bar, so it is not hidden behind the notch.
 
 ## After the meeting
 

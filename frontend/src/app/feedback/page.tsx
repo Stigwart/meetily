@@ -9,8 +9,8 @@ import { toast } from 'sonner';
 const cards: { title: string; description: string; links: { label: string; url: string; icon?: string }[] }[] = [
   {
     title: 'Report a bug or note an idea',
-    description: 'Meetnote is a personal fork. Issues are tracked on its GitHub repository.',
-    links: [{ label: 'Open GitHub issues', url: 'https://github.com/Stigwart/meetily/issues' }],
+    description: 'Notewright is a personal fork. Issues are tracked on its GitHub repository.',
+    links: [{ label: 'Open GitHub issues', url: 'https://github.com/Stigwart/notewright/issues' }],
   },
 ];
 

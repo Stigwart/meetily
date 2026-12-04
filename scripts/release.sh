@@ -1,5 +1,5 @@
 #!/bin/bash
-# FORK: builds, signs and publishes a Meetnote release from this Mac
+# FORK: builds, signs and publishes a Notewright release from this Mac
 # (decision D4). See docs/fork/RELEASING.md.
 #
 #   scripts/release.sh 1.0.0                 a normal release
@@ -13,9 +13,9 @@
 #                         test the updater with pre-releases.
 set -euo pipefail
 
-REPO="Stigwart/meetily"
-IDENTITY="Meetnote Signing"
-KEY_ITEM="meetnote-updater-private-key"
+REPO="Stigwart/notewright"
+IDENTITY="Notewright Signing"
+KEY_ITEM="notewright-updater-private-key"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
@@ -86,9 +86,9 @@ fi
 (cd frontend && pnpm tauri build --bundles app,dmg --config "$CONFIG" -- --features metal)
 
 BUNDLE="target/release/bundle"
-APP="$BUNDLE/macos/Meetnote.app"
-ARCHIVE="$BUNDLE/macos/Meetnote.app.tar.gz"
-DMG="$(ls "$BUNDLE"/dmg/Meetnote_"$VERSION"_*.dmg | head -1)"
+APP="$BUNDLE/macos/Notewright.app"
+ARCHIVE="$BUNDLE/macos/Notewright.app.tar.gz"
+DMG="$(ls "$BUNDLE"/dmg/Notewright_"$VERSION"_*.dmg | head -1)"
 [ -d "$APP" ] && [ -f "$ARCHIVE" ] && [ -f "$ARCHIVE.sig" ] && [ -f "$DMG" ] \
   || fail "The build did not produce the app, the update archive, its signature and the .dmg."
 
@@ -106,10 +106,10 @@ say "Writing the update manifest"
 ARCH="$(uname -m | sed 's/arm64/aarch64/')"
 OUT="$BUNDLE/release-$VERSION"
 rm -rf "$OUT"; mkdir -p "$OUT"
-cp "$DMG" "$OUT/Meetnote_${VERSION}_${ARCH}.dmg"
-cp "$ARCHIVE" "$OUT/Meetnote_${VERSION}_${ARCH}.app.tar.gz"
+cp "$DMG" "$OUT/Notewright_${VERSION}_${ARCH}.dmg"
+cp "$ARCHIVE" "$OUT/Notewright_${VERSION}_${ARCH}.app.tar.gz"
 python3 - "$VERSION" "$NOTES" "$ARCHIVE.sig" "$OUT/latest.json" \
-  "https://github.com/$REPO/releases/download/$TAG/Meetnote_${VERSION}_${ARCH}.app.tar.gz" "darwin-$ARCH" <<'PY'
+  "https://github.com/$REPO/releases/download/$TAG/Notewright_${VERSION}_${ARCH}.app.tar.gz" "darwin-$ARCH" <<'PY'
 import json, sys, datetime
 version, notes, sig, out, url, platform = sys.argv[1:7]
 manifest = {
@@ -132,6 +132,6 @@ git add frontend/src-tauri/tauri.conf.json frontend/package.json frontend/src-ta
 git commit -q -m "Release $TAG"
 git tag "$TAG"
 git push -q origin HEAD "$TAG"
-gh release create "$TAG" "$OUT"/* --repo "$REPO" --title "Meetnote $VERSION" --notes "$NOTES" ${PRERELEASE:+--prerelease}
+gh release create "$TAG" "$OUT"/* --repo "$REPO" --title "Notewright $VERSION" --notes "$NOTES" ${PRERELEASE:+--prerelease}
 
 say "Published: https://github.com/$REPO/releases/tag/$TAG"

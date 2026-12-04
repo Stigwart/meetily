@@ -1,5 +1,5 @@
 [package]
-name = "meetnote" # FORK: rename
+name = "notewright" # FORK: rename
 version = "0.5.0"
 description = "A Tauri App for meeting minutes"
 authors = ["Sujith S"]

@@ -120,7 +120,7 @@ export function ForkCalendarSettings() {
       <div>
         <h3 className="text-lg font-semibold mb-4">Calendar</h3>
         <p className="text-sm text-gray-600">
-          Meetnote reads your Google Calendar (read-only) to name each meeting and add its attendees and agenda.
+          Notewright reads your Google Calendar (read-only) to name each meeting and add its attendees and agenda.
           It never changes your calendar.
         </p>
       </div>

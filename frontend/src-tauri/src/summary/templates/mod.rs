@@ -31,9 +31,9 @@
 //! # Custom Templates
 //!
 //! Users can add custom templates to:
-//! - macOS: `~/Library/Application Support/Meetnote/templates/`
-//! - Windows: `%APPDATA%\Meetnote\templates\`
-//! - Linux: `~/.config/Meetnote/templates/`
+//! - macOS: `~/Library/Application Support/Notewright/templates/`
+//! - Windows: `%APPDATA%\Notewright\templates\`
+//! - Linux: `~/.config/Notewright/templates/`
 //!
 //! Custom templates must follow the JSON schema defined in `types::Template`.
 

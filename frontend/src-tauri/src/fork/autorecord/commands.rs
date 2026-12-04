@@ -119,13 +119,13 @@ pub async fn fork_autorecord_permissions() -> Vec<Permission> {
         Permission {
             id: "automation",
             name: "Automation (Google Chrome)",
-            why: "Optional. Lets Meetnote see whether a Chrome call is Google Meet, Zoom or Slack. macOS asks the first time Chrome uses the microphone while auto-record is on.",
+            why: "Optional. Lets Notewright see whether a Chrome call is Google Meet, Zoom or Slack. macOS asks the first time Chrome uses the microphone while auto-record is on.",
             state: automation,
         },
         Permission {
             id: "notifications",
             name: "Notifications",
-            why: "To tell you when a recording is about to start or stop. macOS does not let Meetnote read this setting, so check it in System Settings.",
+            why: "To tell you when a recording is about to start or stop. macOS does not let Notewright read this setting, so check it in System Settings.",
             state: "unknown",
         },
     ]

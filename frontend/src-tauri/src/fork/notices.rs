@@ -21,7 +21,7 @@ pub fn audio_not_saved<R: Runtime>(app: &AppHandle<R>, error: &str) {
     let ffmpeg_missing = error.contains("FFmpeg not found");
     let message = format!("{} The transcript was kept.", audio_error_text(error));
     let system_text = if ffmpeg_missing {
-        format!("{} Open Meetnote to download it again.", message)
+        format!("{} Open Notewright to download it again.", message)
     } else {
         message.clone()
     };
@@ -47,7 +47,7 @@ pub fn audio_not_saved<R: Runtime>(app: &AppHandle<R>, error: &str) {
 
 fn audio_error_text(error: &str) -> String {
     if error.contains("FFmpeg not found") {
-        "The audio converter (FFmpeg) that ships with Meetnote is missing.".to_string()
+        "The audio converter (FFmpeg) that ships with Notewright is missing.".to_string()
     } else {
         format!("{}.", error.trim_end_matches('.'))
     }

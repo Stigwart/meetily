@@ -1,11 +1,12 @@
 # Changelog
 
-What Meetnote adds to or changes in Meetily. Based on Meetily 0.5.0 (upstream commit `2166bc6`).
+What Notewright adds to or changes in Meetily. Based on Meetily 0.5.0 (upstream commit `2166bc6`).
 
 ## 1.0.0
 
 **Identity**
-- New name, icon and bundle ID (`com.stigwart.meetnote`), so it runs alongside the official Meetily app.
+- New name, icon and bundle ID (`com.stigwart.notewright`), so it runs alongside the official Meetily app.
+- Called Meetnote during development. On first launch Notewright copies over any Meetnote data; the old folder is left in place.
 - One-time import of meetings, settings and models from Meetily.
 - Usage analytics removed. The silent FFmpeg download was replaced by a notice with a checked "Download again" button.
 

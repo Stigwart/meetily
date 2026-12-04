@@ -190,7 +190,7 @@ fn check_calendar<R: Runtime>(app: &AppHandle<R>, call: Call) {
                 notify(
                     &app,
                     "Auto-record skipped this call",
-                    &format!("Meetnote could not check your calendar for #norecord ({}). Start recording from the menu bar if you want this call recorded.", reason),
+                    &format!("Notewright could not check your calendar for #norecord ({}). Start recording from the menu bar if you want this call recorded.", reason),
                 );
             }
         }
@@ -332,20 +332,20 @@ fn announce<R: Runtime>(app: &AppHandle<R>, report: &Report, settings: &AutoReco
         Some(Status::StartingIn { app: name, seconds }) => notify(
             app,
             &format!("Recording {} call in {}s", name, seconds),
-            "To skip this call, choose Cancel in the Meetnote menu-bar menu.",
+            "To skip this call, choose Cancel in the Notewright menu-bar menu.",
         ),
         Some(Status::RecordingAuto { app: name }) => {
             let body = if settings.compliance_reminder {
                 "Remember to tell the other participants that the call is being recorded."
             } else {
-                "Stop any time from the Meetnote menu-bar menu."
+                "Stop any time from the Notewright menu-bar menu."
             };
             notify(app, &format!("Recording {} call", name), body);
         }
         Some(Status::StoppingIn { seconds, .. }) => notify(
             app,
             &format!("Stopping recording in {}s", seconds),
-            "To carry on, choose Keep recording in the Meetnote menu-bar menu.",
+            "To carry on, choose Keep recording in the Notewright menu-bar menu.",
         ),
         _ => {}
     }
@@ -544,7 +544,7 @@ async fn tick<R: Runtime>(app: &AppHandle<R>) {
                 notify(
                     app,
                     "Auto-record could not start",
-                    &format!("The {} call is not being recorded. Open Meetnote to see why, or start recording by hand.", call.label),
+                    &format!("The {} call is not being recorded. Open Notewright to see why, or start recording by hand.", call.label),
                 );
             }
         }

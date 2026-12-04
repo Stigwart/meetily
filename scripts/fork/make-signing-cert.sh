@@ -1,11 +1,11 @@
 #!/bin/bash
-# FORK: creates the free self-signed certificate "Meetnote Signing" in the
+# FORK: creates the free self-signed certificate "Notewright Signing" in the
 # login Keychain (decision D3). Signing every build with the same certificate
 # is what lets macOS keep the app's permissions between updates.
 # Run once per Mac. Safe to re-run: it does nothing if the certificate exists.
 set -euo pipefail
 
-NAME="Meetnote Signing"
+NAME="Notewright Signing"
 KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
 
 if security find-identity -v -p codesigning | grep -q "\"$NAME\""; then

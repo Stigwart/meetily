@@ -281,7 +281,7 @@ pub async fn fetch<R: Runtime>(
                             app,
                             "Google Calendar needs you to sign in again",
                             &format!(
-                                "Open Meetnote → Settings → Calendar and reconnect {}.",
+                                "Open Notewright → Settings → Calendar and reconnect {}.",
                                 account.email
                             ),
                         );

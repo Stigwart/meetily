@@ -1,6 +1,6 @@
-# Releasing Meetnote
+# Releasing Notewright
 
-Releases are built on your Mac and published to <https://github.com/Stigwart/meetily/releases>. The app's updater reads the newest normal release from there.
+Releases are built on your Mac and published to <https://github.com/Stigwart/notewright/releases>. The app's updater reads the newest normal release from there.
 
 ## One-time set-up on a Mac
 
@@ -12,16 +12,16 @@ Releases are built on your Mac and published to <https://github.com/Stigwart/mee
    scripts/fork/make-signing-cert.sh
    ```
 
-   It creates "Meetnote Signing" in your login Keychain. Every release must be signed with this same certificate, or macOS will ask for the app's permissions again after an update.
-4. **Updater key.** Already in your login Keychain as **Meetnote updater signing key (private)** (service name `meetnote-updater-private-key`). It is not in this repository and must never be added to it.
+   It creates "Notewright Signing" in your login Keychain. Every release must be signed with this same certificate, or macOS will ask for the app's permissions again after an update.
+4. **Updater key.** Already in your login Keychain as **Notewright updater signing key (private)** (service name `notewright-updater-private-key`). It is not in this repository and must never be added to it.
 
 ## Where the keys are kept
 
 | Key | Where | If it is lost |
 |---|---|---|
-| Updater signing key (private) | Login Keychain item "Meetnote updater signing key (private)" | Installed copies can no longer be updated in place. Create a new key, put the new public key in `frontend/src-tauri/tauri.conf.json`, and install the next release by hand from the `.dmg`. |
+| Updater signing key (private) | Login Keychain item "Notewright updater signing key (private)" | Installed copies can no longer be updated in place. Create a new key, put the new public key in `frontend/src-tauri/tauri.conf.json`, and install the next release by hand from the `.dmg`. |
 | Updater public key | `frontend/src-tauri/tauri.conf.json` (`plugins.updater.pubkey`) | Not secret. |
-| "Meetnote Signing" certificate and key | Login Keychain | Run `make-signing-cert.sh` again. The next update will ask for permissions once more. |
+| "Notewright Signing" certificate and key | Login Keychain | Run `make-signing-cert.sh` again. The next update will ask for permissions once more. |
 
 **Back up both Keychain items** if you move to a new Mac: open Keychain Access, find each item, and export it (File → Export Items) to your password manager.
 
@@ -50,7 +50,7 @@ The script sets the version, builds, signs, checks the signature, makes the `.dm
 
 ## First install on a Mac
 
-Open the `.dmg` and drag Meetnote to Applications. The first time, right-click the app and choose **Open**, then **Open** again: the certificate is your own, not one Apple has checked, so macOS asks once.
+Open the `.dmg` and drag Notewright to Applications. The first time, right-click the app and choose **Open**, then **Open** again: the certificate is your own, not one Apple has checked, so macOS asks once.
 
 ## Build quirks
 

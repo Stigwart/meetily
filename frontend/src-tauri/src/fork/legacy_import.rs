@@ -25,7 +25,7 @@ const SETTINGS_FILES: [&str; 4] = [
 pub struct ImportPaths {
     /// `~/Library/Application Support/com.meetily.ai`
     pub old_app_dir: PathBuf,
-    /// `~/Library/Application Support/com.stigwart.meetnote`
+    /// `~/Library/Application Support/com.stigwart.notewright`
     pub new_app_dir: PathBuf,
     /// Upstream keeps notification settings in `<config>/meetily/`.
     pub old_notifications: PathBuf,
@@ -51,9 +51,9 @@ impl ImportPaths {
             old_app_dir: support_dir.join(super::UPSTREAM_IDENTIFIER),
             new_app_dir: new_app_dir.to_path_buf(),
             old_notifications: config_dir.join("meetily").join("notifications.json"),
-            new_notifications: config_dir.join("meetnote").join("notifications.json"),
+            new_notifications: config_dir.join("notewright").join("notifications.json"),
             old_templates_dir: data_dir.join("Meetily").join("templates"),
-            new_templates_dir: data_dir.join("Meetnote").join("templates"),
+            new_templates_dir: data_dir.join("Notewright").join("templates"),
             old_default_recordings,
             new_default_recordings,
         })
@@ -205,7 +205,7 @@ fn import_everything_else(paths: &ImportPaths) -> ImportReport {
 /// files were copied; problems are appended to `warnings`. On APFS
 /// `std::fs::copy` clones, so multi-gigabyte model files copy instantly and
 /// take no extra disk space.
-fn copy_dir(from: &Path, to: &Path, warnings: &mut Vec<String>) -> usize {
+pub(super) fn copy_dir(from: &Path, to: &Path, warnings: &mut Vec<String>) -> usize {
     let mut copied = 0;
     if let Err(e) = std::fs::create_dir_all(to) {
         warnings.push(format!("{}: {}", to.display(), e));
@@ -288,13 +288,13 @@ mod tests {
     fn paths(root: &Path) -> ImportPaths {
         ImportPaths {
             old_app_dir: root.join("support/com.meetily.ai"),
-            new_app_dir: root.join("support/com.stigwart.meetnote"),
+            new_app_dir: root.join("support/com.stigwart.notewright"),
             old_notifications: root.join("support/meetily-shared/notifications.json"),
-            new_notifications: root.join("support/meetnote-shared/notifications.json"),
+            new_notifications: root.join("support/notewright-shared/notifications.json"),
             old_templates_dir: root.join("support/meetily-shared/templates"),
-            new_templates_dir: root.join("support/meetnote-shared/templates"),
+            new_templates_dir: root.join("support/notewright-shared/templates"),
             old_default_recordings: root.join("Movies/meetily-recordings"),
-            new_default_recordings: root.join("Movies/Meetnote"),
+            new_default_recordings: root.join("Movies/Notewright"),
         }
     }
 

@@ -30,7 +30,7 @@ export default function ForkStartupNotices() {
           }
         } else if (outcome.status === 'failed') {
           toast.error('Could not import your Meetily data', {
-            description: `${outcome.error}. Meetnote started with no meetings; your Meetily data is unchanged.`,
+            description: `${outcome.error}. Notewright started with no meetings; your earlier data is unchanged.`,
             duration: 30000,
           });
         }
@@ -66,7 +66,7 @@ export default function ForkStartupNotices() {
         if (!available) {
           offerFfmpegDownload(
             'Audio converter missing',
-            'The audio converter (FFmpeg) that ships with Meetnote is missing. Until it is restored, recordings are saved without audio (transcripts still work).',
+            'The audio converter (FFmpeg) that ships with Notewright is missing. Until it is restored, recordings are saved without audio (transcripts still work).',
           );
         }
       })

@@ -1,7 +1,7 @@
 //! FORK: secrets for the calendar feature live in the macOS Keychain (login
 //! keychain), never in files or logs.
 
-const SERVICE: &str = "com.stigwart.meetnote.calendar";
+const SERVICE: &str = "com.stigwart.notewright.calendar";
 
 /// Keychain entry holding the Google client ID and secret (JSON).
 pub const KEY_CLIENT: &str = "google-client";
@@ -27,9 +27,23 @@ mod imp {
     pub fn get(key: &str) -> Result<Option<String>, String> {
         match passwords::get_generic_password(SERVICE, key) {
             Ok(bytes) => Ok(Some(String::from_utf8_lossy(&bytes).to_string())),
-            Err(e) if e.code() == ERR_NOT_FOUND => Ok(None),
+            Err(e) if e.code() == ERR_NOT_FOUND => Ok(from_previous_name(key)),
             Err(e) => Err(format!("Could not read from the Keychain: {}", e)),
         }
+    }
+
+    /// The app was called Meetnote before its first release: a secret saved
+    /// under that name is copied to the new one the first time it is needed.
+    fn from_previous_name(key: &str) -> Option<String> {
+        let old = crate::fork::previous_name::PREVIOUS_CALENDAR_SERVICE;
+        let bytes = passwords::get_generic_password(old, key).ok()?;
+        if let Err(e) = passwords::set_generic_password(SERVICE, key, &bytes) {
+            log::warn!(
+                "Could not copy a calendar secret to the new Keychain item: {}",
+                e
+            );
+        }
+        Some(String::from_utf8_lossy(&bytes).to_string())
     }
 
     pub fn delete(key: &str) -> Result<(), String> {

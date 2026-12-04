@@ -590,10 +590,10 @@ pub fn run() {
             match split_startup_logger(_app.handle(), app_data_dir, verbose) {
                 Ok(((level, logger), persistent)) => {
                     if tauri_plugin_log::attach_logger(level, logger).is_err() || !persistent {
-                        eprintln!("Meetnote logging is unavailable or degraded.");
+                        eprintln!("Notewright logging is unavailable or degraded.");
                     }
                 }
-                Err(_) => eprintln!("Meetnote logging is unavailable or degraded."),
+                Err(_) => eprintln!("Notewright logging is unavailable or degraded."),
             }
 
             log::info!("Starting application...");

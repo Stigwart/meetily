@@ -54,7 +54,7 @@ pub struct Existing {
     /// The meeting's folder from its last export, if it had one. Renamed when
     /// the title has changed since.
     pub previous_dir: Option<PathBuf>,
-    /// Meetnote's working folder. A recording inside it is moved into the
+    /// Notewright's working folder. A recording inside it is moved into the
     /// meeting folder; a recording anywhere else (older versions' folders) is
     /// copied and the original is left alone.
     pub working_dir: Option<PathBuf>,
@@ -239,7 +239,7 @@ fn move_dir(source: &Path, dest: &Path) -> Result<(), ExportError> {
     std::fs::remove_dir(source).map_err(|e| io_unavailable(source, e))
 }
 
-/// True if the recording in `source` belongs to Meetnote's current layout and
+/// True if the recording in `source` belongs to Notewright's current layout and
 /// should be moved rather than copied.
 fn should_move(source: &Path, working_dir: Option<&Path>) -> bool {
     working_dir.map(|w| source.starts_with(w)).unwrap_or(false)
@@ -580,7 +580,7 @@ mod tests {
     fn a_recording_from_an_older_version_is_copied_and_the_original_kept() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join("Meetings");
-        let movies = tmp.path().join("Movies").join("Meetnote");
+        let movies = tmp.path().join("Movies").join("Notewright");
         let source = recording(&movies, "Meeting 03_12_26");
         let mut doc = sample_doc();
         doc.recording_dir = Some(source.clone());

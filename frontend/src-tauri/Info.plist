@@ -5,7 +5,7 @@
     <key>NSMicrophoneUsageDescription</key>
     <string>This application needs access to your microphone to record meeting audio.</string>
     <key>NSAppleEventsUsageDescription</key>
-    <string>Meetnote asks Google Chrome which call tabs are open (Google Meet, Zoom, Slack) so auto-recorded meetings are labelled correctly. No other tabs are read.</string>
+    <string>Notewright asks Google Chrome which call tabs are open (Google Meet, Zoom, Slack) so auto-recorded meetings are labelled correctly. No other tabs are read.</string>
     <key>NSScreenCaptureUsageDescription</key>
     <string>This application needs screen recording permission to capture system audio during meetings.</string>
     <key>NSAudioCaptureUsageDescription</key>

@@ -174,7 +174,7 @@ export function ForkMeetingCalendar({ meetingId }: { meetingId: string }) {
           <div className="flex items-center gap-2 text-gray-600">
             <CalendarDays className="w-4 h-4 shrink-0 text-gray-500" />
             {info.status === 'pending'
-              ? 'The calendar could not be reached yet – Meetnote will try again'
+              ? 'The calendar could not be reached yet – Notewright will try again'
               : info.status === 'cleared'
                 ? 'Calendar event removed'
                 : 'No calendar event'}
