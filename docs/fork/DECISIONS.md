@@ -133,6 +133,7 @@ Scope set by Stuart: no functional changes. Existing screens are rearranged, rel
 | UX-2 | "Home" | **(a) Removed** | The app name or logo returns to the launch screen. |
 | UX-3 | "Send Feedback" | **(a) Hidden** | It was built for the Meetily team and is not wired up for this fork. |
 | UX-4 | Settings layout | **(a) Vertical grouped list** | Sections down the left of Settings instead of ten tabs across the top. |
+| UX-5 | Sidebar | **Fixed icon rail; rename and delete in both places (option C)** (Stuart, 4 Dec 2026) | The expanded sidebar only repeated the Meetings page, so it and the show/hide control are removed. The rail holds, top to bottom: Start recording, Meetings, Search, Upload, Settings. Rename and Delete, which existed only on the expanded sidebar's rows, are now on each row of the Meetings page (on hover) and at the top of the meeting page. Removed with it: the sidebar's own title filter, the logo button and the upstream seasonal-logo download (`doodle.rs`, the asset protocol and its Cargo feature), the unused Send Feedback link and two unused components. The version number is shown in Settings → About only. |
 
 ## Phase 7 decisions (signing, updater, release)
 

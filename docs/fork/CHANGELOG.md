@@ -2,6 +2,13 @@
 
 What Notewright adds to or changes in Meetily. Based on Meetily 0.5.0 (upstream commit `2166bc6`).
 
+## Unreleased
+
+**Interface**
+- The sidebar is a fixed strip of five buttons: Start recording, Meetings, Search, Upload and Settings. The expanded sidebar and its show/hide button are gone; the meeting list is the Meetings page.
+- Rename and Delete moved to the Meetings page (point at a row) and to the top of each meeting's page.
+- The seasonal logo download inherited from Meetily is removed.
+
 ## 1.0.0
 
 **Identity**
