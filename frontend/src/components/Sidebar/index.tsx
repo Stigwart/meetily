@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
-import { ChevronDown, ChevronRight, File, Settings, ChevronLeftCircle, ChevronRightCircle, Calendar, StickyNote, Home, Trash2, Mic, Square, Plus, Search, Pencil, NotebookPen, SearchIcon, X, Upload } from 'lucide-react';
+import { ChevronDown, ChevronRight, File, Settings, ChevronLeftCircle, ChevronRightCircle, Calendar, StickyNote, Home, Trash2, Mic, Square, Plus, Search, Pencil, NotebookPen, SearchIcon, X, Upload, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useSidebar } from './SidebarProvider';
 import type { CurrentMeeting } from '@/components/Sidebar/SidebarProvider';
@@ -27,7 +27,7 @@ import { VisuallyHidden } from "@/components/ui/visually-hidden"
 
 import { MessageToast } from '../MessageToast';
 import Logo from '../Logo';
-import FeedbackLink from '../FeedbackLink';
+import { forkGroupMeetings, forkListMeeting } from '@/lib/forkMeetingList';
 import { ComplianceNotification } from '../ComplianceNotification';
 import { Input } from '../ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '../ui/input-group';
@@ -458,21 +458,7 @@ const Sidebar: React.FC = () => {
         <div className="flex flex-col items-center space-y-4 mt-4">
           <Logo isCollapsed={isCollapsed} doodlePath={doodlePath} doodleDate={doodleDate} />
 
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                onClick={() => router.push('/')}
-                className={`p-2 rounded-lg transition-colors duration-150 ${isHomePage ? 'bg-gray-100' : 'hover:bg-gray-100'
-                  }`}
-              >
-                <Home className="w-5 h-5 text-gray-600" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="right">
-              <p>Home</p>
-            </TooltipContent>
-          </Tooltip>
-
+          {/* FORK: UX-2 - no separate Home; the meetings icon below is the launch screen. */}
           <Tooltip>
             <TooltipTrigger asChild>
               <button
@@ -511,18 +497,15 @@ const Sidebar: React.FC = () => {
           <Tooltip>
             <TooltipTrigger asChild>
               <button
-                onClick={() => {
-                  if (isCollapsed) toggleCollapse();
-                  toggleFolder('meetings');
-                }}
-                className={`p-2 rounded-lg transition-colors duration-150 ${isMeetingPage ? 'bg-gray-100' : 'hover:bg-gray-100'
+                onClick={() => router.push('/')}
+                className={`p-2 rounded-lg transition-colors duration-150 ${isHomePage || isMeetingPage ? 'bg-gray-100' : 'hover:bg-gray-100'
                   }`}
               >
                 <NotebookPen className="w-5 h-5 text-gray-600" />
               </button>
             </TooltipTrigger>
             <TooltipContent side="right">
-              <p>Meeting Notes</p>
+              <p>Meetings</p>
             </TooltipContent>
           </Tooltip>
 
@@ -541,7 +524,21 @@ const Sidebar: React.FC = () => {
             </TooltipContent>
           </Tooltip>
 
-          <FeedbackLink isCollapsed={isCollapsed} />
+          {/* FORK: UX-3 - Send Feedback is hidden (not wired up for this fork). */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                onClick={toggleCollapse}
+                aria-label="Show sidebar"
+                className="p-2 rounded-lg transition-colors duration-150 hover:bg-gray-100"
+              >
+                <PanelLeftOpen className="w-5 h-5 text-gray-600" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right">
+              <p>Show sidebar</p>
+            </TooltipContent>
+          </Tooltip>
         </div>
       </TooltipProvider>
     );
@@ -556,7 +553,8 @@ const Sidebar: React.FC = () => {
   const renderItem = (item: SidebarItem, depth = 0) => {
     const isExpanded = expandedFolders.has(item.id);
     const paddingLeft = `${depth * 12 + 12}px`;
-    const isActive = item.type === 'file' && currentMeeting?.id === item.id;
+    const isActive = item.type === 'file' && currentMeeting?.id === item.id
+      && !!pathname?.includes('/meeting-details'); // FORK: not while in Settings
     const isMeetingItem = item.id.includes('-') && !item.id.startsWith('intro-call');
 
     // Check if this item has a matching transcript snippet
@@ -608,18 +606,19 @@ const Sidebar: React.FC = () => {
           ) : (
             <div className="flex flex-col w-full">
               <div className="flex items-center w-full">
-                {isMeetingItem ? (
-                  <div className="flex-shrink-0 flex items-center justify-center w-6 h-6 rounded-full mr-2 bg-gray-100">
-                    <File className="w-3.5 h-3.5 text-gray-600" />
-                  </div>
-                ) : (
-                  <div className="flex-shrink-0 flex items-center justify-center w-6 h-6 rounded-full mr-2 bg-blue-100">
-                    <Plus className="w-3.5 h-3.5 text-blue-600" />
-                  </div>
-                )}
-                <span className="flex-1 break-words">{item.title}</span>
+                {/* FORK: UX review - name first, time underneath, two lines at most. */}
+                <span className="flex-1 min-w-0">
+                  <span className="block line-clamp-2 break-words leading-snug" title={item.title}>
+                    {forkListMeeting(item).name}
+                  </span>
+                  {forkListMeeting(item).time && (
+                    <span className={`block text-xs tabular-nums ${isActive ? 'text-blue-700' : 'text-gray-500'}`}>
+                      {forkListMeeting(item).time}
+                    </span>
+                  )}
+                </span>
                 {isMeetingItem && (
-                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-150">
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
@@ -646,7 +645,7 @@ const Sidebar: React.FC = () => {
 
               {/* Show transcript match snippet if available */}
               {hasTranscriptMatch && (
-                <div className="mt-1 ml-8 text-xs text-gray-500 bg-yellow-50 p-1.5 rounded border border-yellow-100 line-clamp-2">
+                <div className="mt-1 text-xs text-gray-500 bg-yellow-50 p-1.5 rounded border border-yellow-100 line-clamp-2">
                   <span className="font-medium text-yellow-600">Match:</span> {matchingResult.matchContext}
                 </div>
               )}
@@ -664,19 +663,6 @@ const Sidebar: React.FC = () => {
 
   return (
     <div className="fixed top-0 left-0 h-screen z-40">
-      {/* Floating collapse button */}
-      <button
-        onClick={toggleCollapse}
-        className="absolute -right-6 top-20 z-50 p-1 bg-white hover:bg-gray-100 rounded-full shadow-lg border"
-        style={{ transform: 'translateX(50%)' }}
-      >
-        {isCollapsed ? (
-          <ChevronRightCircle className="w-6 h-6" />
-        ) : (
-          <ChevronLeftCircle className="w-6 h-6" />
-        )}
-      </button>
-
       <div
         className={`h-screen bg-white border-r shadow-sm flex flex-col transition-all duration-300 ${isCollapsed ? 'w-16' : 'w-64'
           }`}
@@ -694,18 +680,26 @@ const Sidebar: React.FC = () => {
                 {/* <span className="text-lg text-center border rounded-full bg-blue-50 border-white font-semibold text-gray-700 mb-2 block items-center">
                   <span>Meetnote</span>
                 </span> */}
-                <Logo isCollapsed={isCollapsed} />
-
-                <div className="relative mb-1">
+                {/* FORK: UX review - the name is in the title bar already. */}
+                <div className="relative mb-1 flex items-center gap-1">
                   {/* FORK: F6 - the search box opens the search panel (Cmd+K). */}
                   <button
                     type="button"
                     onClick={() => window.dispatchEvent(new Event('fork-open-search'))}
-                    className="flex h-9 w-full items-center gap-2 rounded-md border border-gray-200 bg-white px-3 text-sm text-gray-500 shadow-sm hover:bg-gray-50"
+                    className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md border border-gray-200 bg-white px-3 text-sm text-gray-600 shadow-sm hover:bg-gray-50"
                   >
                     <SearchIcon className="h-4 w-4" />
                     <span className="flex-1 text-left">Search meetings…</span>
-                    <kbd className="rounded border border-gray-200 bg-gray-50 px-1.5 text-xs text-gray-500">⌘K</kbd>
+                    <kbd className="rounded border border-gray-200 bg-gray-50 px-1.5 text-xs text-gray-600">⌘K</kbd>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleCollapse}
+                    aria-label="Hide sidebar"
+                    title="Hide sidebar"
+                    className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-gray-600 hover:bg-gray-100"
+                  >
+                    <PanelLeftClose className="h-4 w-4" />
                   </button>
                 </div>
               </div>
@@ -715,19 +709,6 @@ const Sidebar: React.FC = () => {
 
         {/* Main content - scrollable area */}
         <div className="flex-1 flex flex-col min-h-0">
-          {/* Fixed navigation items */}
-          <div className="flex-shrink-0">
-            {!isCollapsed && (
-              <div
-                onClick={() => router.push('/')}
-                className="p-3  text-lg font-semibold items-center hover:bg-gray-100 h-10   flex mx-3 mt-3 rounded-lg cursor-pointer"
-              >
-                <Home className="w-4 h-4 mr-2" />
-                <span>Home</span>
-              </div>
-            )}
-          </div>
-
           {/* Content area */}
           <div className="flex-1 flex flex-col min-h-0">
             {renderCollapsedIcons()}
@@ -736,11 +717,16 @@ const Sidebar: React.FC = () => {
               <div className="flex-shrink-0">
                 {filteredSidebarItems.filter(item => item.type === 'folder').map(item => (
                   <div key={item.id}>
+                    {/* FORK: UX-1/UX-2 - the section name opens the launch screen. */}
                     <div
-                      className="flex items-center transition-all duration-150 p-3 text-lg font-semibold h-10 mx-3 mt-3 rounded-lg"
+                      role="link"
+                      tabIndex={0}
+                      onClick={() => router.push('/')}
+                      onKeyDown={(e) => { if (e.key === 'Enter') router.push('/'); }}
+                      className={`flex items-center transition-all duration-150 px-3 text-sm font-semibold h-9 mx-3 mt-1 rounded-lg cursor-pointer ${pathname === '/' ? 'bg-gray-100' : 'hover:bg-gray-100'}`}
                     >
                       <NotebookPen className="w-4 h-4 mr-2 text-gray-600" />
-                      <span className="text-gray-700">{item.title}</span>
+                      <span className="text-gray-800">Meetings</span>
                       {searchQuery && item.id === 'meetings' && isSearching && (
                         <span className="ml-2 text-xs text-blue-500 animate-pulse">Searching...</span>
                       )}
@@ -757,7 +743,15 @@ const Sidebar: React.FC = () => {
                   .filter(item => item.type === 'folder' && expandedFolders.has(item.id) && item.children)
                   .map(item => (
                     <div key={`${item.id}-children`} className="mx-3">
-                      {item.children!.map(child => renderItem(child, 1))}
+                      {forkGroupMeetings(item.children!).map(group => (
+                        <div key={group.label}>
+                          <div className="px-3 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                            {group.label}
+                          </div>
+                          {group.meetings.map(meeting =>
+                            renderItem(item.children!.find(child => child.id === meeting.id)!, 0))}
+                        </div>
+                      ))}
                     </div>
                   ))}
               </div>
@@ -787,26 +781,25 @@ const Sidebar: React.FC = () => {
               )}
             </button>
 
-            {betaFeatures.importAndRetranscribe && (
+            {/* FORK: UX review - one primary button; the rest are small. */}
+            <div className="mt-1 flex items-center gap-1 text-xs text-gray-700">
+              {betaFeatures.importAndRetranscribe && (
+                <button
+                  onClick={() => openImportDialog()}
+                  className="flex items-center gap-1.5 rounded-md px-2 py-1.5 hover:bg-gray-100"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Import</span>
+                </button>
+              )}
               <button
-                onClick={() => openImportDialog()}
-                className="w-full flex items-center justify-center px-3 py-2 mt-1 text-sm font-medium text-gray-700 bg-blue-100 hover:bg-blue-200 rounded-lg transition-colors shadow-sm"
+                onClick={() => router.push('/settings')}
+                className={`flex items-center gap-1.5 rounded-md px-2 py-1.5 ${pathname === '/settings' ? 'bg-gray-100' : 'hover:bg-gray-100'}`}
               >
-                <Upload className="w-4 h-4 mr-2" />
-                <span>Import Audio</span>
+                <Settings className="w-3.5 h-3.5" />
+                <span>Settings</span>
               </button>
-            )}
-
-            <button
-              onClick={() => pathname === '/feedback' ? router.replace('/settings') : router.push('/settings')}
-              className="w-full flex items-center justify-center px-3 py-1.5 mt-1 mb-1 text-sm font-medium text-gray-700 bg-gray-200 hover:bg-gray-300 rounded-lg transition-colors shadow-sm"
-            >
-              <Settings className="w-4 h-4 mr-2" />
-              <span>Settings</span>
-            </button>
-            <FeedbackLink isCollapsed={isCollapsed} />
-            <div className="w-full flex items-center justify-center px-3 py-1 text-xs text-gray-400">
-              v0.5.0
+              <span className="ml-auto px-2 text-gray-500">v0.5.0</span>
             </div>
           </div>
         )}
