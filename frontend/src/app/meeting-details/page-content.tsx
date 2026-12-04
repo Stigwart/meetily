@@ -209,7 +209,11 @@ export default function PageContent({
       className="flex flex-col h-screen min-w-0 bg-gray-50"
     >
       {/* FORK: UX review - the meeting's name and date at the top of its page. */}
-      <ForkMeetingHeading title={meetingData.meetingTitle} />
+      <ForkMeetingHeading
+        meetingId={meeting.id}
+        title={meetingData.meetingTitle}
+        onRenamed={meetingData.updateMeetingTitle}
+      />
       <div className="flex flex-1 min-w-0 overflow-hidden">
         <MeetingDetailsSplitView
           activeTab={activeTab}

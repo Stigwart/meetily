@@ -12,7 +12,7 @@ Updates arrive inside the app. Your permissions are kept.
 
 ## Recording a meeting
 
-**By hand.** Click the red **Start recording** button on the launch screen or at the bottom of the sidebar. Click **Stop** when you finish.
+**By hand.** Click the red **Start recording** button on the Meetings page or at the top of the sidebar. Click **Stop** when you finish.
 
 **Automatically.** Switch this on in Settings → Auto-record. When a call app starts using your microphone, the menu-bar icon shows a countdown and recording begins. When the call ends, a second countdown runs and the recording stops.
 
@@ -27,13 +27,16 @@ Updates arrive inside the app. Your permissions are kept.
 
 ## After the meeting
 
-Open a meeting from the launch screen or the sidebar. Meetings are grouped by day.
+Open a meeting from the Meetings page. Meetings are grouped by day.
+
+The sidebar has five buttons: Start recording, Meetings, Search, Upload (when importing is switched on in Settings → Beta) and Settings.
 
 - **Transcript** on the left, labelled **Me** (your microphone) and **Them** (everyone else).
 - **Summary** on the right. Choose a template and language, then generate.
 - **Re-transcribe** runs the transcription again, for example after adding names to your vocabulary.
 - **Open folder** shows the meeting's files in Finder.
 - **⌘K** searches titles, attendees, summaries and transcripts.
+- **Rename** and **Delete** are at the top of a meeting's page, and on each row of the Meetings page when you point at it.
 
 ## Where your meetings are kept
 

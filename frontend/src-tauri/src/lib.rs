@@ -42,7 +42,6 @@ pub mod audio;
 pub mod config;
 pub mod console_utils;
 pub mod database;
-pub mod doodle;
 pub mod fork; // FORK: fork-only code
 pub mod notifications;
 pub mod ollama;
@@ -759,7 +758,6 @@ pub fn run() {
             get_transcription_status,
             read_audio_file,
             save_transcript,
-            doodle::doodle_sync,
             fork::commands::fork_import_outcome, // FORK
             fork::commands::fork_ffmpeg_available, // FORK
             fork::commands::fork_ffmpeg_redownload, // FORK
