@@ -484,6 +484,10 @@ pub async fn api_process_transcript<R: Runtime>(
     );
 
     // FORK: the body moved to `start_summary` so background summaries share it.
+    // FORK: F8 - when the meeting has "Me vs Them" labels, summarise the labelled transcript.
+    let text = crate::fork::autosummary::labelled_text(state.db_manager.pool(), &m_id)
+        .await
+        .unwrap_or(text);
     start_summary(
         app,
         state.db_manager.pool().clone(),

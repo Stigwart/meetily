@@ -16,7 +16,11 @@ pub fn meeting_saved<R: Runtime>(app: &AppHandle<R>, meeting_id: &str) {
 pub fn recording_saved<R: Runtime>(app: &AppHandle<R>, meeting_id: &str) {
     let call = crate::fork::autorecord::service::take_recorded_call();
     let meet_code = call.as_ref().and_then(|call| call.meet_code.clone());
-    service::meeting_saved(app, meeting_id, |app, meeting_id| async move {
+    // F8: who said what, taken now so the next recording cannot overwrite it.
+    let heard = crate::fork::speakers::live::take_heard();
+    let split = crate::fork::speakers::live::split_active();
+    service::meeting_saved(app, meeting_id, move |app, meeting_id| async move {
+        crate::fork::speakers::commands::recording_saved(&app, &meeting_id, heard, split).await;
         if let Some(call) = call {
             service::label_auto_recorded(&app, &meeting_id, call.source).await;
         }

@@ -46,7 +46,7 @@ export function ForkAutoSummarySwitch() {
           <p className="text-sm text-gray-600">
             Summarise every meeting in the background when it ends, and save the summary to its folder.
             <br />
-            Recordings shorter than one minute are skipped. Choose the template under Settings → Templates.
+            Recordings shorter than 20 seconds are skipped. Choose the template under Settings → Templates.
           </p>
         </div>
         <Switch checked={settings?.auto_summary ?? true} disabled={!settings} onCheckedChange={toggle} />

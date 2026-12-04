@@ -80,11 +80,7 @@ fn find_audio(folder: &Path, named: Option<&str>) -> Option<PathBuf> {
 }
 
 fn speaker_label(raw: Option<&str>) -> String {
-    match raw.map(str::trim) {
-        Some("mic") => "Me".to_string(),
-        Some("system") => "Them".to_string(),
-        _ => "Speaker".to_string(),
-    }
+    crate::fork::speakers::live::label(raw)
 }
 
 fn local(t: DateTime<Utc>) -> DateTime<FixedOffset> {

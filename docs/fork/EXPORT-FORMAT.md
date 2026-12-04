@@ -13,7 +13,7 @@ Every meeting lives in one folder. This is the only copy: the app plays audio an
     summary.md
     transcript.md
     raw/
-      audio.mp4          the recording (moved to the Trash by the audio clean-up, if switched on)
+      audio.mp4          the recording (moved to the Trash by the audio clean-up, if switched on); with Me vs Them on: left channel = microphone, right = system audio
       metadata.json      the recorder's own data
       transcripts.json   the recorder's own data
       meeting.json       everything about the meeting, for scripts (below)
@@ -69,7 +69,7 @@ updated: 2026-12-03T15:06:02+00:00
 [00:00:12] **Speaker:** Text of the segment.
 ```
 
-The time is the offset from the start of the recording (`--:--:--` if unknown). The speaker is `Speaker` until the Me/Them feature arrives, then `Me` or `Them`.
+The time is the offset from the start of the recording (`--:--:--` if unknown). The speaker is your display name (default `Me`) for microphone lines and `Them` for the call's audio. It is `Speaker` for meetings recorded before this feature, with it switched off, or imported.
 
 ## `meeting.json`
 

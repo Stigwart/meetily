@@ -25,6 +25,11 @@ pub struct IncrementalAudioSaver {
     sample_rate: u32,
 }
 
+/// FORK: F8 - how many channels the recording in progress is saved with.
+fn fork_channels() -> u16 {
+    if crate::fork::speakers::live::split_active() { 2 } else { 1 }
+}
+
 impl IncrementalAudioSaver {
     /// Create a new incremental saver
     ///
@@ -66,7 +71,8 @@ impl IncrementalAudioSaver {
             .sum();
 
         // Save checkpoint when buffer reaches threshold (30 seconds)
-        if total_samples >= self.checkpoint_interval_samples {
+        // FORK: F8 - a left/right recording has two samples per moment.
+        if total_samples >= self.checkpoint_interval_samples * fork_channels() as usize {
             self.save_checkpoint()?;
             self.checkpoint_buffer.clear();
         }
@@ -96,11 +102,11 @@ impl IncrementalAudioSaver {
         encode_single_audio(
             bytemuck::cast_slice(&audio_data),
             self.sample_rate,
-            1,  // mono
+            fork_channels(),  // FORK: F8 - mono, or left = microphone / right = system audio
             &checkpoint_path
         )?;
 
-        let duration_seconds = audio_data.len() as f32 / self.sample_rate as f32;
+        let duration_seconds = audio_data.len() as f32 / self.sample_rate as f32 / fork_channels() as f32;
         self.checkpoint_count += 1;
 
         info!("Saved checkpoint {}: {:.2}s of audio ({} samples)",

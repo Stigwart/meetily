@@ -103,7 +103,7 @@ Stuart: after every meeting the transcript and the right summary are created in 
 | S3 | When the title changes | **(a) The folder is renamed** | Links held by other tools break on rename; `meetings.jsonl` always has the current path. Replaces Phase 1's "folder name never changes". |
 | S4 | Deleting a meeting in the app | **(a) Its folder goes to the Trash** | Replaces Phase 1 default P4. |
 | S5 | Existing meetings and the Movies folders | **(a) Move into the new layout** | Stuart sees the result before anything in `~/Movies` is removed. |
-| S6 | Auto-summary for very short recordings | **(a) Skip under 1 minute** | |
+| S6 | Auto-summary for very short recordings | **Skip under 20 seconds** | Originally 1 minute; lowered by Stuart on 3 Dec 2026 during Phase 6 testing. |
 | - | Consequences | | The "separate folders per file type" and "export audio" options and the recordings-folder setting (N2) are removed; audio always lives in `raw/`. Audio retention (D9) must be re-decided in Phase 5 because there is now one copy of the audio. |
 
 ## Phase 5 decisions (search and audio clean-up)
@@ -113,3 +113,12 @@ Stuart: after every meeting the transcript and the right summary are created in 
 | P5-1 | Audio clean-up default (replaces D9) | **(b) Delete after 30 days** | There is now one copy of the audio (in the meeting's `raw/` folder), so this removes the only copy. Nothing is removed until Stuart has seen the space preview in Settings and started the clean-up. "Never" is available. |
 | P5-2 | Where removed audio goes | **(a) The Trash** | Recoverable until the Trash is emptied; space is freed then. |
 | P5-3 | Search shortcut and placement | **(a) Cmd+K opens a search panel** | The sidebar search box opens the same panel. Cmd+F is left free. |
+
+## Phase 6 decisions ("Me vs Them" speaker labels)
+
+| # | Decision | Answer | What it means |
+|---|---|---|---|
+| P6-1 | Echo when using laptop speakers | **(a) Text matching only, for now** | A "Me" line that closely matches an overlapping "Them" line is dropped. macOS echo cancellation on the microphone is not added (it needs a different microphone capture); revisit if speaker tests are poor. |
+| P6-4 | Speaking over laptop speakers (revisits P6-1) | **(a) Echo cancellation inside the app** | A real-recording test lost a "Me" line: the microphone heard the speakers and the user at once, the transcriber garbled it, and the text filter removed it. The system audio is now subtracted from the microphone signal before transcription, live and in re-transcription. macOS's own voice processing was not used (second microphone path, changes the saved voice, live only). The text filter stays as a backstop. |
+| P6-2 | Default | **(a) On** | New recordings are labelled; a switch falls back to the mixed mode. |
+| P6-3 | Audio file and re-transcription | **(b) Separate left/right channels** | Left = microphone ("Me"), right = system audio ("Them"). Labels survive re-transcription; files are about twice the size and sound one-sided in other players. Older and imported single-channel recordings stay unlabelled. |
