@@ -50,7 +50,7 @@ The script sets the version, builds, signs, checks the signature, makes the `.dm
 
 ## First install on a Mac
 
-Open the `.dmg` and drag Notewright to Applications. The first time, right-click the app and choose **Open**, then **Open** again: the certificate is your own, not one Apple has checked, so macOS asks once.
+Open the `.dmg` and drag Notewright to Applications. macOS blocks the `.dmg` and then the app the first time, because the certificate is your own, not one Apple has checked. Each time, click **Done**, then open **System Settings → Privacy & Security**, scroll to Security and click **Open Anyway**. In-app updates are not blocked.
 
 ## Build quirks
 

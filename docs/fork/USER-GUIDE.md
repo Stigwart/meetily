@@ -5,7 +5,7 @@ Notewright records your meetings, writes down who said what, and produces a summ
 ## Installing
 
 1. Open the `.dmg` file and drag **Notewright** to Applications.
-2. The first time, right-click Notewright and choose **Open**, then **Open** again. macOS asks once because the app is signed with your own certificate.
+2. The first time, macOS says it could not verify the file, because the app is signed with your own certificate rather than one Apple has checked. Click **Done**, open **System Settings → Privacy & Security**, scroll down to Security and click **Open Anyway**. Do the same once for the `.dmg` and once for the app.
 3. Allow **Microphone** and **Screen & System Audio Recording** when asked. The second one is how Notewright hears the other people on a call.
 
 Updates arrive inside the app. Your permissions are kept.
