@@ -19,6 +19,7 @@ What Notewright adds to or changes in Meetily. Based on Meetily 0.5.0 (upstream 
 
 **Calendar (F3)**
 - Google Calendar matching names the meeting and gives the title, attendees and agenda to the notes and the AI summary. `#norecord` in an event stops auto-recording.
+- The calendar sign-in is one Keychain entry, so macOS asks for your password once after an update, not once per secret.
 
 **Templates and vocabulary (F4, F5)**
 - Custom summary templates.
