@@ -689,7 +689,7 @@ const Sidebar: React.FC = () => {
                     className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md border border-gray-200 bg-white px-3 text-sm text-gray-600 shadow-sm hover:bg-gray-50"
                   >
                     <SearchIcon className="h-4 w-4" />
-                    <span className="flex-1 text-left">Search meetings…</span>
+                    <span className="flex-1 truncate text-left">Search</span>
                     <kbd className="rounded border border-gray-200 bg-gray-50 px-1.5 text-xs text-gray-600">⌘K</kbd>
                   </button>
                   <button
