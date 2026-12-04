@@ -63,7 +63,7 @@ pub fn init<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
         return;
     };
     let dir = data.join(DIR_NAME);
-    let old = dirs::data_dir().map(|d| d.join("Meetnote").join(DIR_NAME));
+    let old = dirs::data_dir().map(|d| d.join("Notewright").join(DIR_NAME));
     prepare(&dir, old.as_deref());
     set_custom_dir(&dir);
 }
@@ -76,7 +76,11 @@ fn prepare(dir: &Path, old_dir: Option<&Path>) {
     if let Some(old) = old_dir.filter(|old| old.is_dir() && *old != dir) {
         for entry in std::fs::read_dir(old).into_iter().flatten().flatten() {
             let target = dir.join(entry.file_name());
-            let is_json = entry.path().extension().map(|e| e == "json").unwrap_or(false);
+            let is_json = entry
+                .path()
+                .extension()
+                .map(|e| e == "json")
+                .unwrap_or(false);
             if is_json && !target.exists() {
                 let _ = std::fs::copy(entry.path(), target);
             }
@@ -116,7 +120,11 @@ pub fn slug(name: &str) -> String {
             out.push('_');
         }
     }
-    let out: String = out.trim_end_matches('_').chars().take(MAX_ID_CHARS).collect();
+    let out: String = out
+        .trim_end_matches('_')
+        .chars()
+        .take(MAX_ID_CHARS)
+        .collect();
     let out = out.trim_end_matches('_').to_string();
     if out.is_empty() {
         "template".to_string()
@@ -164,9 +172,7 @@ pub fn list() -> Vec<Entry> {
             description,
         })
         .collect();
-    entries.sort_by(|a, b| {
-        (a.custom, a.name.to_lowercase()).cmp(&(b.custom, b.name.to_lowercase()))
-    });
+    entries.sort_by_key(|e| (e.custom, e.name.to_lowercase()));
     entries
 }
 
@@ -301,7 +307,10 @@ mod tests {
 
         prepare(&dir, Some(&old));
         assert!(is_custom_in(&dir, "one_to_one"));
-        assert!(is_custom_in(&dir, "mine"), "older templates are brought over");
+        assert!(
+            is_custom_in(&dir, "mine"),
+            "older templates are brought over"
+        );
         assert!(!dir.join("notes.txt").exists());
 
         // A starter the user deleted does not come back.
@@ -333,6 +342,9 @@ mod tests {
         let mut invalid = template("Bad");
         invalid.sections[0].format = "table".to_string();
         assert!(save_in(dir, None, &invalid, &taken).is_err());
-        assert!(!path_in(dir, "bad").exists(), "invalid templates are not written");
+        assert!(
+            !path_in(dir, "bad").exists(),
+            "invalid templates are not written"
+        );
     }
 }

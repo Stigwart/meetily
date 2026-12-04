@@ -246,9 +246,9 @@ pub fn get_default_recordings_folder() -> PathBuf {
 
     #[cfg(target_os = "macos")]
     {
-        // FORK: macOS default is ~/Movies/Meetnote (upstream: ~/Movies/meetily-recordings)
+        // FORK: macOS default is ~/Movies/Notewright (upstream: ~/Movies/meetily-recordings)
         if let Some(movies_dir) = dirs::video_dir() {
-            movies_dir.join("Meetnote")
+            movies_dir.join("Notewright")
         } else {
             // Fallback to Documents if Movies folder is not available
             dirs::document_dir()

@@ -9,7 +9,7 @@
 use serde::Serialize;
 
 /// This app. Always ignored: it uses the microphone itself while recording.
-pub const OWN_BUNDLE_ID: &str = "com.stigwart.meetnote";
+pub const OWN_BUNDLE_ID: &str = "com.stigwart.notewright";
 
 pub const SOURCE_ZOOM: &str = "zoom";
 pub const SOURCE_MEET: &str = "google-meet";
@@ -274,11 +274,11 @@ mod tests {
     #[test]
     fn this_app_and_processes_without_a_bundle_id_are_ignored() {
         assert_eq!(
-            detect_default(&["com.stigwart.meetnote", "", "  "], None),
+            detect_default(&["com.stigwart.notewright", "", "  "], None),
             None
         );
         assert_eq!(
-            detect(&users(&["com.stigwart.meetnote"]), None, &[]),
+            detect(&users(&["com.stigwart.notewright"]), None, &[]),
             None,
             "even with an empty ignore list"
         );

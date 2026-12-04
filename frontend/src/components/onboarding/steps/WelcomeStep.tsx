@@ -24,7 +24,7 @@ export function WelcomeStep() {
 
   return (
     <OnboardingContainer
-      title="Welcome to Meetnote"
+      title="Welcome to Notewright"
       description="Record. Transcribe. Summarize. All on your device."
       step={1}
       hideProgress={true}

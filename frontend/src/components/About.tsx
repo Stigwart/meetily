@@ -44,7 +44,7 @@ export function About() {
                 <div className="mb-3">
                     <Image
                         src="icon_128x128.png"
-                        alt="Meetnote logo"
+                        alt="Notewright logo"
                         width={64}
                         height={64}
                         className="mx-auto"
@@ -55,7 +55,7 @@ export function About() {
                 <p className="text-medium text-gray-600 mt-1">
                     Real-time notes and summaries that never leave your machine.
                 </p>
-                {/* FORK: hidden while in-app updates are disabled */}
+                {/* FORK: hidden if in-app updates are switched off */}
                 {UPDATES_ENABLED && (
                 <div className="mt-3">
                     <Button
@@ -88,7 +88,7 @@ export function About() {
 
             {/* Features Grid - Compact */}
             <div className="space-y-3">
-                <h2 className="text-base font-semibold text-gray-800">What makes Meetnote different</h2>
+                <h2 className="text-base font-semibold text-gray-800">What makes Notewright different</h2>
                 <div className="grid grid-cols-2 gap-2">
                     <div className="bg-gray-50 rounded p-3 hover:bg-gray-100 transition-colors">
                         <h3 className="font-bold text-sm text-gray-900 mb-1">Privacy-first</h3>
@@ -119,7 +119,7 @@ export function About() {
             {/* FORK: upstream sales CTA and analytics switch removed; fork notice added */}
             <div className="pt-2 border-t border-gray-200 text-center">
                 <p className="text-xs text-gray-400">
-                    Meetnote is a personal, modified fork of the open-source Meetily Community Edition (MIT licence).
+                    Notewright is a personal, modified fork of the open-source Meetily Community Edition (MIT licence).
                 </p>
             </div>
 

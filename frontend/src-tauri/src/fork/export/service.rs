@@ -70,7 +70,7 @@ fn previous_dir(meta: &store::Meta, root: &Path) -> Option<PathBuf> {
 }
 
 /// Writes or updates one meeting's folder with the given settings and records
-/// the result. `working_dir` is Meetnote's own recordings folder: a recording
+/// the result. `working_dir` is Notewright's own recordings folder: a recording
 /// in it is moved into the meeting folder. Has no UI side effects, so it can
 /// be tested without the app.
 pub async fn export_core(
@@ -213,7 +213,7 @@ pub async fn export_now<R: Runtime>(
                 notify(
                     app,
                     "Meetings folder unavailable",
-                    &format!("{} The meeting is safe in Meetnote and will be moved there when the folder is back.", message),
+                    &format!("{} The meeting is safe in Notewright and will be moved there when the folder is back.", message),
                 );
             }
             Some(ExportEvent {
@@ -229,7 +229,7 @@ pub async fn export_now<R: Runtime>(
                 notify(
                     app,
                     "Meeting export failed",
-                    &format!("{} The meeting is safe in Meetnote; the export is retried at the next launch.", message),
+                    &format!("{} The meeting is safe in Notewright; the export is retried at the next launch.", message),
                 );
             }
             Some(ExportEvent {
@@ -848,7 +848,7 @@ mod tests {
     }
 
     #[test]
-    fn only_meetnotes_own_folders_go_to_the_trash() {
+    fn only_notewrights_own_folders_go_to_the_trash() {
         let working = Path::new("/data/recordings");
         assert_eq!(
             folder_to_trash(Some("/Meetings/031226 1405 Sync/raw"), Some(working)),
@@ -863,7 +863,7 @@ mod tests {
             None
         );
         assert_eq!(
-            folder_to_trash(Some("/Users/me/Movies/Meetnote/Meeting 1"), Some(working)),
+            folder_to_trash(Some("/Users/me/Movies/Notewright/Meeting 1"), Some(working)),
             None,
             "older versions' folders are left alone"
         );

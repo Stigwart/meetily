@@ -9,9 +9,9 @@ import { check, Update } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { getVersion } from '@tauri-apps/api/app';
 
-// FORK: in-app updates are off until the fork has its own signing key and
-// release feed (Phase 7). While false, no update check is ever made.
-export const UPDATES_ENABLED = false;
+// FORK: in-app updates use the fork's own signing key and release feed
+// (Phase 7). Set to false to stop all update checks.
+export const UPDATES_ENABLED = true;
 
 export interface UpdateInfo {
   available: boolean;

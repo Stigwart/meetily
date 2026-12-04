@@ -184,7 +184,7 @@ export function ForkExportSettings() {
           <div className="font-medium">Save meetings to the meetings folder</div>
           <div className="text-sm text-gray-600">
             When a recording ends it is moved to its folder with the transcript. The summary is added when it is ready.
-            Off: meetings stay inside Meetnote&apos;s own data.
+            Off: meetings stay inside Notewright&apos;s own data.
           </div>
         </div>
         <Switch checked={settings.enabled} disabled={saving} onCheckedChange={enabled => save({ enabled })} />
@@ -194,7 +194,7 @@ export function ForkExportSettings() {
         <div className="flex items-start gap-3 p-4 border border-yellow-300 rounded-lg bg-yellow-50">
           <AlertTriangle className="w-5 h-5 text-yellow-700 shrink-0 mt-0.5" />
           <div className="text-sm text-yellow-800">
-            {status.destination_problem}. Meetings are kept safely in Meetnote and will be moved there when the folder is back.
+            {status.destination_problem}. Meetings are kept safely in Notewright and will be moved there when the folder is back.
           </div>
         </div>
       )}
@@ -217,7 +217,7 @@ export function ForkExportSettings() {
           )}
         </div>
         <div className="text-xs text-gray-500 mt-2">
-          Works with Google Drive, iCloud Drive and Dropbox folders. Recording never depends on this folder: if it is unavailable, meetings wait in Meetnote and are moved later. After changing it, each meeting moves to the new folder the next time it is updated, or use &quot;Update everything&quot; below.
+          Works with Google Drive, iCloud Drive and Dropbox folders. Recording never depends on this folder: if it is unavailable, meetings wait in Notewright and are moved later. After changing it, each meeting moves to the new folder the next time it is updated, or use &quot;Update everything&quot; below.
         </div>
         {status && (
           <div className="text-xs text-gray-500 mt-1">
@@ -318,7 +318,7 @@ export function ForkExportSettings() {
         <textarea
           className="mt-3 w-full rounded-md border border-gray-300 p-2 font-mono text-xs"
           rows={2}
-          placeholder={'echo "$MEETING_DIR" >> ~/meetnote-exports.log'}
+          placeholder={'echo "$MEETING_DIR" >> ~/notewright-exports.log'}
           value={command}
           spellCheck={false}
           onChange={event => setCommand(event.target.value)}

@@ -105,6 +105,12 @@ const Sidebar: React.FC = () => {
   // }, [settingsSaveSuccess]);
 
 
+  // FORK: the real app version, not a fixed label.
+  const [forkVersion, setForkVersion] = useState('');
+  useEffect(() => {
+    import('@tauri-apps/api/app').then(({ getVersion }) => getVersion()).then(setForkVersion).catch(() => {});
+  }, []);
+
   const [deleteModalState, setDeleteModalState] = useState<{ isOpen: boolean; itemId: string | null }>({ isOpen: false, itemId: null });
 
   useEffect(() => {
@@ -678,7 +684,7 @@ const Sidebar: React.FC = () => {
             {!isCollapsed && (
               <div className="p-3">
                 {/* <span className="text-lg text-center border rounded-full bg-blue-50 border-white font-semibold text-gray-700 mb-2 block items-center">
-                  <span>Meetnote</span>
+                  <span>Notewright</span>
                 </span> */}
                 {/* FORK: UX review - the name is in the title bar already. */}
                 <div className="relative mb-1 flex items-center gap-1">
@@ -799,7 +805,7 @@ const Sidebar: React.FC = () => {
                 <Settings className="w-3.5 h-3.5" />
                 <span>Settings</span>
               </button>
-              <span className="ml-auto px-2 text-gray-500">v0.5.0</span>
+              <span className="ml-auto px-2 text-gray-500">{forkVersion && `v${forkVersion}`}</span>
             </div>
           </div>
         )}

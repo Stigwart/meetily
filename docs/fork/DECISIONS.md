@@ -133,3 +133,16 @@ Scope set by Stuart: no functional changes. Existing screens are rearranged, rel
 | UX-2 | "Home" | **(a) Removed** | The app name or logo returns to the launch screen. |
 | UX-3 | "Send Feedback" | **(a) Hidden** | It was built for the Meetily team and is not wired up for this fork. |
 | UX-4 | Settings layout | **(a) Vertical grouped list** | Sections down the left of Settings instead of ten tabs across the top. |
+
+## Phase 7 decisions (signing, updater, release)
+
+Stuart asked for Claude's recommendations to be used for all four.
+
+| # | Decision | Answer | What it means |
+|---|---|---|---|
+| P7-1 | Icon | **(a) Claude proposes three designs, Stuart picks** | A simple, distinct icon replaces Meetily's logo and the pencil mascot. |
+| P7-2 | First release version | **(a) 1.0.0** | A clean break from Meetily's 0.5.0 numbering. The upstream version it is based on is recorded in `UPSTREAM-SYNC.md`. |
+| P7-3 | Test releases on GitHub | **(b) Marked "pre-release"** | The two test builds used to prove the updater are pre-releases; 1.0.0 is the first normal release. |
+| P7-4 | Dark mode | **(b) Light-only for v1** | The spec asks for light and dark; the app is light-only today. Recorded as a known gap rather than restyling every screen in this phase. |
+| P7-5 | App name | **Notewright** (Stuart, 4 Dec 2026) | "Meetnote" turned out to be an existing product name. Renamed before the first release: app name, bundle ID `com.stigwart.notewright`, signing certificate "Notewright Signing", Keychain items and docs. Earlier entries in this file and in `SPEC.md` still say Meetnote. On first launch Notewright copies over any Meetnote data and calendar sign-in; the old folder is left in place. Quick web searches found no product called Notewright; this was not a trademark check. |
+| P7-6 | Keychain prompts after an update | **A: one combined entry** (Stuart, 4 Dec 2026) | After the 0.9.0 → 0.9.1 update test macOS asked for the login password three times, once per calendar Keychain entry. For an app not signed with an Apple-issued certificate the Keychain appears to tie "Always Allow" to the exact build, so every update asks again. All calendar secrets now live in one entry (`calendar-secrets`), read once per launch: one prompt per update. Removing the prompt entirely needs an Apple Developer ID (US$99 a year), not taken for now. Storing secrets in a file was rejected. |

@@ -59,7 +59,9 @@ pub fn fork_templates_delete(id: String) -> Result<(), String> {
 /// Lets the user pick a template JSON file and adds it. Returns the new
 /// template's id, or null if cancelled.
 #[tauri::command]
-pub async fn fork_templates_import<R: Runtime>(app: AppHandle<R>) -> Result<Option<String>, String> {
+pub async fn fork_templates_import<R: Runtime>(
+    app: AppHandle<R>,
+) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
     let (tx, rx) = tokio::sync::oneshot::channel();
     app.dialog()
@@ -104,7 +106,8 @@ pub async fn fork_templates_export<R: Runtime>(
     let path = file
         .into_path()
         .map_err(|e| format!("Unsupported location: {}", e))?;
-    std::fs::write(&path, json).map_err(|e| format!("Could not write {}: {}", path.display(), e))?;
+    std::fs::write(&path, json)
+        .map_err(|e| format!("Could not write {}: {}", path.display(), e))?;
     Ok(Some(path.to_string_lossy().to_string()))
 }
 

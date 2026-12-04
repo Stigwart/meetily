@@ -1,6 +1,6 @@
 # Meeting folder format (version 1)
 
-What Meetnote writes into the meetings folder (Settings → Storage & Export). Other tools can rely on this. Fields are only ever added; an incompatible change would raise `export_version` in `meeting.json`.
+What Notewright writes into the meetings folder (Settings → Storage & Export). Other tools can rely on this. Fields are only ever added; an incompatible change would raise `export_version` in `meeting.json`.
 
 ## Layout
 
@@ -30,13 +30,13 @@ With **Folder structure** set to "By year" or "By year and month", the meeting f
 
 ## When files are written
 
-- While recording, files are written to a working folder inside Meetnote's own data (`recordings/`), never to the meetings folder.
+- While recording, files are written to a working folder inside Notewright's own data (`recordings/`), never to the meetings folder.
 - When the recording ends (after the calendar match), the meeting folder is created: the recording moves into `raw/` and `transcript.md` and `raw/meeting.json` are written. `summary_status` is `pending` or `missing`.
 - When the background summary finishes, `summary.md` is added and the other files are updated.
 - Again when the title or summary is edited, the summary is regenerated, or the meeting is re-transcribed (if "Update files on edit" is on).
 - Files are written to a hidden temporary name (`.<name>.tmp`) and renamed into place, so a watcher never sees a half-written file.
 - If the meetings folder is unavailable the meeting waits in the working folder and is moved when the folder returns, and at the next launch.
-- Deleting a meeting in Meetnote moves its folder to the Trash and adds a line with `"deleted": true` to `meetings.jsonl`.
+- Deleting a meeting in Notewright moves its folder to the Trash and adds a line with `"deleted": true` to `meetings.jsonl`.
 - Meetings made by versions before this layout are brought into it at launch. Their old recording folders are copied, not removed.
 
 ## Front matter (`summary.md` and `transcript.md`)

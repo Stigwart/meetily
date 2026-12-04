@@ -19,16 +19,16 @@ pub fn set_bundled_templates_dir(path: PathBuf) {
 /// Get the user's custom templates directory path
 ///
 /// Returns the platform-specific application data directory for custom templates:
-/// - macOS: ~/Library/Application Support/Meetnote/templates/
-/// - Windows: %APPDATA%\Meetnote\templates\
-/// - Linux: ~/.config/Meetnote/templates/
+/// - macOS: ~/Library/Application Support/Notewright/templates/
+/// - Windows: %APPDATA%\Notewright\templates\
+/// - Linux: ~/.config/Notewright/templates/
 fn get_custom_templates_dir() -> Option<PathBuf> {
-    // FORK: custom templates live in Meetnote's own data folder (F4).
+    // FORK: custom templates live in Notewright's own data folder (F4).
     if let Some(dir) = crate::fork::templates::library::custom_dir() {
         return Some(dir);
     }
     let mut path = dirs::data_dir()?;
-    path.push("Meetnote"); // FORK: rename
+    path.push("Notewright"); // FORK: rename
     path.push("templates");
     Some(path)
 }

@@ -113,7 +113,7 @@ fn parse_callback(request_line: &str, expected_state: &str) -> Result<String, St
         .ok_or_else(|| "Google sent no sign-in code".to_string())
 }
 
-const DONE_PAGE: &str = "<!doctype html><meta charset=utf-8><title>Meetnote</title><body style=\"font-family:-apple-system,sans-serif;text-align:center;margin-top:20vh\"><h2>MESSAGE</h2><p>You can close this tab and go back to Meetnote.</p>";
+const DONE_PAGE: &str = "<!doctype html><meta charset=utf-8><title>Notewright</title><body style=\"font-family:-apple-system,sans-serif;text-align:center;margin-top:20vh\"><h2>MESSAGE</h2><p>You can close this tab and go back to Notewright.</p>";
 
 /// Waits for the browser to come back to the local address. Blocking.
 fn wait_for_callback(
@@ -246,7 +246,7 @@ pub async fn sign_in(client: &ClientCredentials) -> Result<SignedIn, String> {
     let access_token = tokens.access_token.ok_or("Google sent no access token")?;
     let refresh_token = tokens
         .refresh_token
-        .ok_or("Google did not grant long-term access. Remove Meetnote at myaccount.google.com/permissions and try again.")?;
+        .ok_or("Google did not grant long-term access. Remove Notewright at myaccount.google.com/permissions and try again.")?;
 
     let info: Value = http()
         .map_err(|e| e.to_string())?

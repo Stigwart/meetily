@@ -21,7 +21,7 @@ pub enum FolderStructure {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ExportSettings {
-    /// Master switch. Off: meetings stay in Meetnote's own data folder.
+    /// Master switch. Off: meetings stay in Notewright's own data folder.
     pub enabled: bool,
     /// Meetings folder (root). Every meeting gets one folder in here;
     /// `meetings.jsonl` always lives here.

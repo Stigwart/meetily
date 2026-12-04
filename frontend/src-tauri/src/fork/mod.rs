@@ -1,4 +1,4 @@
-//! FORK: code that exists only in the Meetnote fork lives under this module so
+//! FORK: code that exists only in the Notewright fork lives under this module so
 //! that merges from upstream Meetily stay small. See `docs/fork/`.
 
 pub mod autorecord;
@@ -10,6 +10,7 @@ pub mod export;
 pub mod ffmpeg_repair;
 pub mod legacy_import;
 pub mod notices;
+pub mod previous_name;
 pub mod recordings;
 pub mod retention;
 pub mod search;
@@ -37,7 +38,31 @@ pub fn import_outcome() -> Option<&'static ImportOutcome> {
 /// then a safety backup if this build is about to apply new migrations.
 /// Never panics and never blocks startup on failure.
 pub async fn prepare_data_dir(app_data_dir: &Path) {
+    // The app's earlier name comes first: its data is newer than Meetily's.
+    let mut carry_over_failed = None;
+    if let Some(paths) = previous_name::CarryOverPaths::for_app_data_dir(app_data_dir) {
+        match previous_name::carry_over(&paths).await {
+            Ok(None) => {}
+            Ok(Some(warnings)) => {
+                log::info!("Carried over data from Meetnote, warnings={:?}", warnings)
+            }
+            Err(error) => {
+                log::error!("Carrying over data from Meetnote failed: {}", error);
+                carry_over_failed = Some(error);
+            }
+        }
+    }
+
     match ImportPaths::for_app_data_dir(app_data_dir) {
+        // Never fall back to the older Meetily data when the newer copy failed.
+        Some(_) if carry_over_failed.is_some() => {
+            let _ = IMPORT_OUTCOME.set(ImportOutcome::Failed {
+                error: format!(
+                    "Your Meetnote data could not be brought over ({})",
+                    carry_over_failed.unwrap_or_default()
+                ),
+            });
+        }
         Some(paths) => {
             let outcome = legacy_import::run_import(&paths).await;
             match &outcome {

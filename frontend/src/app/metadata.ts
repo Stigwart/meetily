@@ -1,6 +1,6 @@
 import { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Meetnote',
+  title: 'Notewright',
   description: 'AI-powered meeting assistant',
 }
