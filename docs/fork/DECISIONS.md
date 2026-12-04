@@ -133,3 +133,14 @@ Scope set by Stuart: no functional changes. Existing screens are rearranged, rel
 | UX-2 | "Home" | **(a) Removed** | The app name or logo returns to the launch screen. |
 | UX-3 | "Send Feedback" | **(a) Hidden** | It was built for the Meetily team and is not wired up for this fork. |
 | UX-4 | Settings layout | **(a) Vertical grouped list** | Sections down the left of Settings instead of ten tabs across the top. |
+
+## Phase 7 decisions (signing, updater, release)
+
+Stuart asked for Claude's recommendations to be used for all four.
+
+| # | Decision | Answer | What it means |
+|---|---|---|---|
+| P7-1 | Icon | **(a) Claude proposes three designs, Stuart picks** | A simple, distinct icon replaces Meetily's logo and the pencil mascot. |
+| P7-2 | First release version | **(a) 1.0.0** | A clean break from Meetily's 0.5.0 numbering. The upstream version it is based on is recorded in `UPSTREAM-SYNC.md`. |
+| P7-3 | Test releases on GitHub | **(b) Marked "pre-release"** | The two test builds used to prove the updater are pre-releases; 1.0.0 is the first normal release. |
+| P7-4 | Dark mode | **(b) Light-only for v1** | The spec asks for light and dark; the app is light-only today. Recorded as a known gap rather than restyling every screen in this phase. |

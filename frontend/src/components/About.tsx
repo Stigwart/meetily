@@ -55,7 +55,7 @@ export function About() {
                 <p className="text-medium text-gray-600 mt-1">
                     Real-time notes and summaries that never leave your machine.
                 </p>
-                {/* FORK: hidden while in-app updates are disabled */}
+                {/* FORK: hidden if in-app updates are switched off */}
                 {UPDATES_ENABLED && (
                 <div className="mt-3">
                     <Button

@@ -64,6 +64,7 @@
                         "store:default",
                         "notification:default",
                         "notification:allow-is-permission-granted",
+                        "updater:default",
                         "process:default",
                         {
                             "identifier": "fs:scope",
@@ -93,7 +94,7 @@
             "app",
             "dmg"
         ],
-        "createUpdaterArtifacts": false,
+        "createUpdaterArtifacts": true,
         "icon": [
             "icons/icon.png",
             "icons/icon_512x512.png",
@@ -125,5 +126,12 @@
             "signCommand": "powershell -ExecutionPolicy Bypass -File scripts/sign-windows.ps1 -FilePath %1"
         }
     },
-    "plugins": {}
+    "plugins": {
+        "updater": {
+            "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDcxMTAwMUNCMjJCMzhFQkIKUldTN2pyTWl5d0VRY2JUS05GQ2JsWWg0bHlvbFZ3eEhhZEVyMEl1cGg5RjlSaXl2eU1KbzdaVlcK",
+            "endpoints": [
+                "https://github.com/Stigwart/meetily/releases/latest/download/latest.json"
+            ]
+        }
+    }
 }

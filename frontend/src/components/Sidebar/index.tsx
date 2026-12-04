@@ -105,6 +105,12 @@ const Sidebar: React.FC = () => {
   // }, [settingsSaveSuccess]);
 
 
+  // FORK: the real app version, not a fixed label.
+  const [forkVersion, setForkVersion] = useState('');
+  useEffect(() => {
+    import('@tauri-apps/api/app').then(({ getVersion }) => getVersion()).then(setForkVersion).catch(() => {});
+  }, []);
+
   const [deleteModalState, setDeleteModalState] = useState<{ isOpen: boolean; itemId: string | null }>({ isOpen: false, itemId: null });
 
   useEffect(() => {
@@ -799,7 +805,7 @@ const Sidebar: React.FC = () => {
                 <Settings className="w-3.5 h-3.5" />
                 <span>Settings</span>
               </button>
-              <span className="ml-auto px-2 text-gray-500">v0.5.0</span>
+              <span className="ml-auto px-2 text-gray-500">{forkVersion && `v${forkVersion}`}</span>
             </div>
           </div>
         )}
