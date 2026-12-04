@@ -94,7 +94,13 @@ DMG="$(ls "$BUNDLE"/dmg/Meetnote_"$VERSION"_*.dmg | head -1)"
 
 say "Checking the signature"
 codesign --verify --deep --strict "$APP" || fail "The app's signature did not verify."
-codesign -dvv "$APP" 2>&1 | grep -q "Authority=$IDENTITY" || fail "The app is not signed with \"$IDENTITY\"."
+# Read the details into a variable first: with pipefail, "grep -q" closing the
+# pipe early would make a correct signature look like a failure.
+SIGNED_BY="$(codesign -dvv "$APP" 2>&1 || true)"
+case "$SIGNED_BY" in
+  *"Authority=$IDENTITY"*) ;;
+  *) fail "The app is not signed with \"$IDENTITY\"." ;;
+esac
 
 say "Writing the update manifest"
 ARCH="$(uname -m | sed 's/arm64/aarch64/')"
