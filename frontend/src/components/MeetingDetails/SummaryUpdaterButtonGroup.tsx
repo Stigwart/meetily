@@ -57,7 +57,7 @@ export function SummaryUpdaterButtonGroup({
         className="cursor-pointer"
       >
         <Copy />
-        <span className="hidden @[40rem]:inline">Copy</span>
+        <span className="hidden @[40rem]:inline">Copy summary</span>
       </Button>
 
     </ButtonGroup>

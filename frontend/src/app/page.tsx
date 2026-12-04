@@ -20,6 +20,7 @@ import { TranscriptRecovery } from '@/components/TranscriptRecovery';
 import { indexedDBService } from '@/services/indexedDBService';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
+import { ForkMeetingsHome } from '@/components/ForkMeetingsHome';
 
 export default function Home() {
   // Local page state (not moved to contexts)
@@ -28,7 +29,7 @@ export default function Home() {
   const [showRecoveryDialog, setShowRecoveryDialog] = useState(false);
 
   // Use contexts for state management
-  const { meetingTitle } = useTranscripts();
+  const { meetingTitle, transcripts } = useTranscripts();
   const { transcriptModelConfig, selectedDevices } = useConfig();
   const recordingState = useRecordingState();
 
@@ -187,6 +188,14 @@ export default function Home() {
 
   // Computed values using global status
   const isProcessingStop = status === RecordingStatus.PROCESSING_TRANSCRIPTS || isProcessing;
+  // FORK: UX-1 - with nothing being recorded, the launch screen is the
+  // meetings list. The recording views below stay mounted (hidden) so that
+  // everything that listens for a recording starting keeps working.
+  const forkShowMeetings =
+    !recordingState.isRecording &&
+    (status === RecordingStatus.IDLE || status === RecordingStatus.COMPLETED) &&
+    !isStopping && !isProcessing && !isSaving &&
+    transcripts.length === 0;
 
   return (
     <div className="flex flex-col h-screen bg-gray-50">
@@ -207,17 +216,20 @@ export default function Home() {
         onLoadPreview={loadMeetingTranscripts}
       />
       <div className="flex flex-1 overflow-hidden">
-        <TranscriptPanel
-          isProcessingStop={isProcessingStop}
-          isStopping={isStopping}
-          showModal={showModal}
-        />
+        {forkShowMeetings && <ForkMeetingsHome />}
+        <div className={forkShowMeetings ? 'hidden' : 'contents'}>
+          <TranscriptPanel
+            isProcessingStop={isProcessingStop}
+            isStopping={isStopping}
+            showModal={showModal}
+          />
+        </div>
 
         {/* Recording controls - only show when permissions are granted or already recording and not showing status messages */}
         {(hasMicrophone || isRecording) &&
           status !== RecordingStatus.PROCESSING_TRANSCRIPTS &&
           status !== RecordingStatus.SAVING && (
-            <div className="fixed bottom-12 left-0 right-0 z-10">
+            <div className={`fixed bottom-12 left-0 right-0 z-10 ${forkShowMeetings ? 'hidden' : ''}`}>
               <div
                 className="flex justify-center pl-8 transition-[margin] duration-300"
                 style={{

@@ -1,4 +1,5 @@
 "use client";
+import { ForkMeetingHeading } from '@/components/ForkMeetingHeading';
 import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { MeetingSummary, SummaryProcessResponse } from '@/types';
@@ -207,6 +208,8 @@ export default function PageContent({
       transition={{ duration: 0.3, ease: 'easeOut' }}
       className="flex flex-col h-screen min-w-0 bg-gray-50"
     >
+      {/* FORK: UX review - the meeting's name and date at the top of its page. */}
+      <ForkMeetingHeading title={meetingData.meetingTitle} />
       <div className="flex flex-1 min-w-0 overflow-hidden">
         <MeetingDetailsSplitView
           activeTab={activeTab}

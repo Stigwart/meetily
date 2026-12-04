@@ -122,3 +122,14 @@ Stuart: after every meeting the transcript and the right summary are created in 
 | P6-4 | Speaking over laptop speakers (revisits P6-1) | **(a) Echo cancellation inside the app** | A real-recording test lost a "Me" line: the microphone heard the speakers and the user at once, the transcriber garbled it, and the text filter removed it. The system audio is now subtracted from the microphone signal before transcription, live and in re-transcription. macOS's own voice processing was not used (second microphone path, changes the saved voice, live only). The text filter stays as a backstop. |
 | P6-2 | Default | **(a) On** | New recordings are labelled; a switch falls back to the mixed mode. |
 | P6-3 | Audio file and re-transcription | **(b) Separate left/right channels** | Left = microphone ("Me"), right = system audio ("Them"). Labels survive re-transcription; files are about twice the size and sound one-sided in other players. Older and imported single-channel recordings stay unlabelled. |
+
+## UX review decisions (before Phase 7)
+
+Scope set by Stuart: no functional changes. Existing screens are rearranged, relabelled and restyled only.
+
+| # | Decision | Answer | What it means |
+|---|---|---|---|
+| UX-1 | What you see on launch | **(a) A meetings list as the main screen** | The launch screen lists meetings with the record button on it. The recording view appears only while recording. |
+| UX-2 | "Home" | **(a) Removed** | The app name or logo returns to the launch screen. |
+| UX-3 | "Send Feedback" | **(a) Hidden** | It was built for the Meetily team and is not wired up for this fork. |
+| UX-4 | Settings layout | **(a) Vertical grouped list** | Sections down the left of Settings instead of ten tabs across the top. |

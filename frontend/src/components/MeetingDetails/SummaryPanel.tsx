@@ -224,7 +224,8 @@ export function SummaryPanel({
           aria-label="Set summary language"
         >
           <Languages size={18} />
-          <span className="hidden @[40rem]:inline">{effectiveLangLabel}</span>
+          {/* FORK: UX review - say what "Auto" refers to. */}
+          <span className="hidden @[40rem]:inline">Language: {effectiveLangLabel}</span>
           <ChevronDown size={14} className="text-gray-400" />
         </Button>
       </PopoverTrigger>

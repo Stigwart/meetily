@@ -88,7 +88,7 @@ const TranscriptSegment = memo(function TranscriptSegment({
             <div className="flex items-start gap-2">
                 <Tooltip>
                     <TooltipTrigger>
-                        <span className="text-xs text-gray-400 mt-1 flex-shrink-0 min-w-[50px]">
+                        <span className="text-xs text-gray-500 mt-1 flex-shrink-0 min-w-[50px]">{/* FORK: darker for legibility */}
                             {formatRecordingTime(timestamp)}
                         </span>
                     </TooltipTrigger>
@@ -276,8 +276,8 @@ export const VirtualizedTranscriptView: React.FC<VirtualizedTranscriptViewProps>
                         </>
                     ) : (
                         <>
-                            <p className="text-lg font-semibold">Welcome to Meetnote!</p>
-                            <p className="text-xs mt-1">Start recording to see live transcription</p>
+                            {/* FORK: UX review - no second greeting; the name is in the title bar. */}
+                            <p className="text-sm">Start recording to see live transcription</p>
                         </>
                     )}
                 </motion.div>
